@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F4EEDF">
+  <title>DevForge Workbench</title>
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/workspace.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to challenge</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">[·]</span> DevForge</div>
+      <span class="masthead-label">Source workbench</span>
+    </div>
+  </header>
+
+  <main id="main" class="frame" tabindex="-1">
+    <p id="challenge-status" class="challenge-status" role="status">Loading the pinned challenge…</p>
+    <noscript><p>Enable JavaScript to inspect the verified source and run the fixtures.</p></noscript>
+    <div id="workspace" hidden>
+      <header class="brief">
+        <p class="challenge-label">
+          <span id="challenge-id"></span><span class="label-divider" aria-hidden="true"></span>
+          <span id="challenge-version"></span>
+        </p>
+        <h1 id="challenge-question"></h1>
+      </header>
+
+      <div class="inspection">
+        <section class="source" aria-labelledby="source-heading">
+          <div class="section-head">
+            <h2 id="source-heading">Pinned source</h2>
+            <span class="section-note">Select a line range</span>
+          </div>
+          <div class="editor">
+            <div class="editor-toolbar">
+              <span class="file-icon" aria-hidden="true">◩</span>
+              <code id="source-path"></code>
+            </div>
+            <div id="source-listing" role="group" aria-label="Cited source line ranges"></div>
+            <dl class="citation" id="citation-details">
+              <div class="citation-range"><dt>Citation</dt><dd id="citation-range"></dd></div>
+              <div class="citation-digest"><dt>SHA-256</dt><dd><code id="citation-sha"></code></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="example" aria-labelledby="example-heading">
+          <div class="section-head">
+            <h2 id="example-heading">Published example</h2>
+          </div>
+          <div id="example-entries" class="example-entries"></div>
+          <p id="example-explanation" class="example-explanation"></p>
+        </section>
+      </div>
+
+      <section class="verification" aria-labelledby="verification-heading">
+        <div class="verification-head">
+          <h2 id="verification-heading">Trusted fixture demonstration</h2>
+          <form id="fixture-form" class="fixture-form">
+            <label for="fixture">Fixture</label>
+            <select id="fixture" name="fixture"></select>
+            <button id="run-fixture" class="run-button" type="submit">
+              <span class="run-icon" aria-hidden="true">▶︎</span> Run fixture
+            </button>
+          </form>
+        </div>
+
+        <p id="run-status" class="run-status" role="status" aria-atomic="true"></p>
+        <table id="case-table" class="case-table" hidden>
+          <caption class="visually-hidden">Trusted fixture case results</caption>
+          <thead>
+            <tr><th scope="col">Case</th><th scope="col">Outcome</th><th scope="col">Actual</th><th scope="col">Expected</th></tr>
+          </thead>
+          <tbody id="case-results"></tbody>
+        </table>
+        <details id="run-evidence" class="run-evidence" hidden>
+          <summary>Verification digests</summary>
+          <dl>
+            <div><dt>Fixture SHA-256</dt><dd><code id="fixture-sha"></code></dd></div>
+            <div><dt>Spec SHA-256</dt><dd><code id="spec-sha"></code></dd></div>
+          </dl>
+        </details>
+      </section>
+
+      <footer class="provenance">
+        <dl>
+          <div><dt>Source revision</dt><dd><span id="repository"></span> <code id="source-commit"></code></dd></div>
+          <div><dt>App revision</dt><dd><code id="app-revision"></code></dd></div>
+        </dl>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

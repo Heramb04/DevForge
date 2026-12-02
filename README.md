@@ -25,7 +25,7 @@ exits nonzero with a diagnostic on stderr and leaves stdout empty.
 ### Verify the evidence
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -B -m unittest discover -s tests -v
 ```
 
 The command and suite run offline in a full checkout. To reconstruct the
@@ -43,3 +43,50 @@ terminators. The CLI verifies the digest before validating the excerpt as
 UTF-8 and displaying its bytes.
 
 Changes to the exercise or citation contract require a new challenge version.
+
+## Open the workbench
+
+Use a clean, full Git checkout with Git and Python 3.10 or later on Linux or
+macOS. From the repository root:
+
+```sh
+./scripts/preview start
+```
+
+Open `http://127.0.0.1:3000/` on the machine running the server. Select the
+lines containing the assignment, choose a trusted fixture, and run it. The
+workbench shows expected and actual totals for the published example and the
+outcome of the held-back case. Fixture verification is unavailable in a
+checkout that lacks the verifier.
+
+To refresh the running app after checking out a new revision:
+
+```sh
+./scripts/preview restart
+```
+
+Restart uses a private control socket scoped to this checkout and port. It
+lets active requests finish, leaves unrelated listeners alone, and checks
+that the new challenge response reports the checkout's full Git revision.
+Both commands listen only on loopback by default.
+
+### Owner access from Codex Cloud
+
+On a serving environment with SSH access, use an authenticated private
+forward from local port 3000 to the serving machine's `127.0.0.1:3000`.
+Open `http://127.0.0.1:3000/` on the forwarding machine. Cloud Chrome on
+the serving machine can also use the loopback address directly.
+
+For an authenticated HTTP preview, the owner can open **Edit Environment →
+HTTP Previews**, add port **3000**, and choose **Apply to this chat**. In the
+serving checkout, set `APP_PREVIEW_ORIGIN` to the exact HTTPS origin issued
+by the platform, with no trailing slash, then run:
+
+```sh
+./scripts/preview restart --bind 0.0.0.0 --origin "$APP_PREVIEW_ORIGIN"
+```
+
+The authenticated forwarder must preserve that authority in `Host` and the
+browser's origin on POST. Verify the issued URL loads the challenge and
+can run the baseline. The Cloud machine must be running for either
+connection to work.
