@@ -6,6 +6,7 @@ import json
 import socket
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -234,7 +235,7 @@ class PreviewTests(unittest.TestCase):
                 body = json.dumps({"fixture_id": fixture_id}).encode()
                 status, _, raw = self.verify(body, **{"Content-Type": "application/json; charset=utf-8"})
                 self.assertEqual(status, 200)
-                self.assertEqual(json.loads(raw), expected)
+                self.assertEqual(json.loads(raw), {**expected, "app_revision": REVISION})
                 self.verifier.assert_called_with(fixture_id)
 
     def test_unavailable_challenge_or_verifier_does_not_show_results(self):
@@ -266,6 +267,37 @@ class PreviewTests(unittest.TestCase):
             )
             self.assertEqual(self.verify(Host="preview.example.invalid", Origin=origin)[0], 200)
         self.verifier.assert_called_once_with("baseline")
+
+
+class ListenerValidationTests(unittest.TestCase):
+    def test_non_loopback_requires_both_explicit_platform_confirmation_and_https(self):
+        self.assertEqual(preview.listener_authority("127.0.0.1", ORIGIN), AUTHORITY)
+        origin = "https://preview.example.invalid"
+        self.assertEqual(
+            preview.listener_authority("0.0.0.0", origin, True), "preview.example.invalid",
+        )
+        with patch.object(preview.ThreadingHTTPServer, "__init__") as initialize:
+            for invalid_origin, confirmed in (
+                (origin, False), ("http://preview.example.invalid", True),
+                (f"{origin}/", True), (f"{origin}:443", True), ("https://127.1", True),
+            ):
+                with self.subTest(origin=invalid_origin, confirmed=confirmed):
+                    with self.assertRaises(ValueError):
+                        preview.PreviewServer(
+                            ("0.0.0.0", 3000), invalid_origin, REVISION,
+                            authenticated_platform_forwarding=confirmed,
+                        )
+            initialize.assert_not_called()
+
+    def test_non_loopback_restart_without_origin_never_touches_the_running_preview(self):
+        arguments = SimpleNamespace(
+            action="restart", port=3000, bind="0.0.0.0", origin=None,
+            authenticated_platform_forwarding=True,
+        )
+        with patch.object(preview, "preview_state") as state:
+            with self.assertRaisesRegex(ValueError, "explicit HTTPS origin"):
+                preview.manage(arguments)
+            state.assert_not_called()
 
 
 if __name__ == "__main__":

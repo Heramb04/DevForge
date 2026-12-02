@@ -201,6 +201,9 @@ function renderResult(result, fixtureId) {
       const count = cases.filter((row) => row.outcome === "pass").length;
       element("case-results").replaceChildren(...cases.map(caseRow));
       element("case-table").hidden = false;
+      element("fixture-sha").textContent = result.fixture_sha256;
+      element("spec-sha").textContent = result.spec_sha256;
+      element("run-evidence").hidden = false;
       setRunStatus(`${fixtureNames[fixtureId]} · ${count} of ${cases.length} cases passed.`, result.outcome);
       break;
     }
@@ -213,19 +216,17 @@ function renderResult(result, fixtureId) {
     default:
       throw new Error("Unexpected fixture outcome");
   }
-  element("fixture-sha").textContent = result.fixture_sha256;
-  element("spec-sha").textContent = result.spec_sha256;
-  element("run-evidence").hidden = false;
 }
 
 async function runFixture(event) {
   event.preventDefault();
-  if (running) return;
+  const button = element("run-fixture");
+  if (running || button.disabled) return;
 
   running = true;
   const version = selectionVersion;
-  const fixtureId = element("fixture").value;
-  const button = element("run-fixture");
+  const select = element("fixture");
+  const fixtureId = select.value;
   button.setAttribute("aria-disabled", "true");
   clearRun();
   setRunStatus(`Running ${fixtureNames[fixtureId]}…`);
@@ -240,6 +241,13 @@ async function runFixture(event) {
       signal: controller.signal,
     });
     const data = await response.json();
+    if (response.ok && data.app_revision !== challenge.app_revision) {
+      clearRun();
+      select.disabled = true;
+      button.disabled = true;
+      setRunStatus("The workbench revision changed. Reload this page to run fixtures.", "error");
+      return;
+    }
     if (version !== selectionVersion) return;
     if (!response.ok) {
       const code = data.error?.code;
@@ -270,6 +278,8 @@ function renderChallenge(data) {
   showExample(data);
 
   const select = element("fixture");
+  select.disabled = false;
+  element("run-fixture").disabled = false;
   for (const id of data.fixture_ids) {
     const option = make("option", fixtureNames[id]);
     option.value = id;

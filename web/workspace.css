@@ -258,6 +258,7 @@ h2 { font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.
   padding: 0.5rem 0.83rem;
 }
 .run-button:hover { background: #344b3c; }
+.run-button:disabled { background: var(--ink); color: var(--terminal-muted); cursor: default; }
 .run-button[aria-disabled="true"] { color: var(--terminal-muted); cursor: wait; }
 .run-icon { color: var(--saffron); font-size: 0.7rem; padding-inline-end: 0.36rem; }
 .run-status { margin-block-start: 0.65rem; font-weight: 650; font-size: 0.95rem; }

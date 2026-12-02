@@ -8,6 +8,7 @@ import hashlib
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
+from ipaddress import IPv4Address
 import json
 import os
 from pathlib import Path
@@ -45,6 +46,7 @@ READ_SECONDS = 2
 MAX_CONNECTIONS = 16
 START_SECONDS = 12
 STOP_SECONDS = 12
+PLATFORM_FORWARDING_FLAG = "--authenticated-platform-forwarding"
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
@@ -78,11 +80,27 @@ def origin_authority(origin):
         or not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?", host)
     ):
         raise ValueError("expected an HTTP(S) browser origin")
+    if re.fullmatch(r"(?:[0-9]+|0x[0-9a-f]*)", host.rsplit(".", maxsplit=1)[-1]):
+        # Browsers normalize alternate numeric spellings to dotted IPv4.
+        host = str(IPv4Address(host))
     port = parsed.port
     default_port = 80 if parsed.scheme == "http" else 443
     authority = host if port in (None, default_port) else f"{host}:{port}"
     if port == 0 or origin != f"{parsed.scheme}://{authority}":
         raise ValueError("use the exact browser origin, without a trailing slash")
+    return authority
+
+
+def listener_authority(bind, origin, authenticated_platform_forwarding=False):
+    authority = origin_authority(origin)
+    if bind not in {"127.0.0.1", "0.0.0.0"}:
+        raise ValueError("unsupported preview bind address")
+    if bind != "127.0.0.1" and not (
+        origin.startswith("https://") and authenticated_platform_forwarding
+    ):
+        raise ValueError(
+            f"non-loopback preview requires an explicit HTTPS origin and {PLATFORM_FORWARDING_FLAG}"
+        )
     return authority
 
 
@@ -116,9 +134,10 @@ class RequestReader(io.RawIOBase):
 class PreviewServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, address, origin, revision):
+    def __init__(self, address, origin, revision, *, authenticated_platform_forwarding=False):
         self.origin = origin
-        self.authority = origin_authority(origin)
+        self.authority = listener_authority(address[0], origin, authenticated_platform_forwarding)
+        self.revision = revision
         self.challenge = challenge_bytes(revision)
         self.assets = {
             route: (content_type, (devforge.ROOT / "web" / name).read_bytes())
@@ -277,7 +296,7 @@ class PreviewHandler(BaseHTTPRequestHandler):
             self.reject(429, "busy")
         else:
             try:
-                result = json_bytes(verify_fixture(fixture_id))
+                result = json_bytes({**verify_fixture(fixture_id), "app_revision": self.server.revision})
             except Exception:
                 self.reject(503, "verifier_unavailable")
                 return
@@ -334,10 +353,13 @@ def preview_identity(port):
     return {"service": "devforge-preview-v1", "checkout": str(devforge.ROOT), "port": port}
 
 
-def serve(port, bind, origin, revision, endpoint):
+def serve(port, bind, origin, revision, endpoint, *, authenticated_platform_forwarding=False):
     if clean_revision() != revision:
         raise ValueError("checkout revision changed before preview startup")
-    with PreviewServer((bind, port), origin, revision) as server:
+    with PreviewServer(
+        (bind, port), origin, revision,
+        authenticated_platform_forwarding=authenticated_platform_forwarding,
+    ) as server:
         if clean_revision() != revision:
             raise ValueError("checkout revision changed during preview startup")
         info = json_bytes({
@@ -394,7 +416,7 @@ def check_http(port, origin, revision):
         client.close()
 
 
-def start(port, bind, origin, revision, state, endpoint):
+def start(port, bind, origin, revision, state, endpoint, *, authenticated_platform_forwarding=False):
     if endpoint.exists() or endpoint.is_symlink():
         if not stat.S_ISSOCK(endpoint.lstat().st_mode):
             raise ValueError("unexpected file at the checkout preview control path")
@@ -403,6 +425,8 @@ def start(port, bind, origin, revision, state, endpoint):
         sys.executable, "-E", "-s", "-B", str(Path(__file__).resolve()), "_serve",
         str(port), bind, origin, revision, str(endpoint),
     ]
+    if authenticated_platform_forwarding:
+        child_args.append(PLATFORM_FORWARDING_FLAG)
     with (state / "startup.log").open("wb") as log:
         child = subprocess.Popen(
             child_args, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
@@ -429,10 +453,10 @@ def start(port, bind, origin, revision, state, endpoint):
 
 
 def manage(args):
-    revision = clean_revision()
     host = "127.0.0.1" if args.port == 80 else f"127.0.0.1:{args.port}"
-    origin = args.origin or f"http://{host}"
-    origin_authority(origin)
+    origin = f"http://{host}" if args.origin is None else args.origin
+    listener_authority(args.bind, origin, args.authenticated_platform_forwarding)
+    revision = clean_revision()
 
     with preview_state(args.port) as state:
         endpoint = state / "control.sock"
@@ -452,22 +476,34 @@ def manage(args):
                 check_http(args.port, origin, revision)
                 print(f"DevForge preview already running at {origin}/ ({revision})")
                 return
-        start(args.port, args.bind, origin, revision, state, endpoint)
+        start(
+            args.port, args.bind, origin, revision, state, endpoint,
+            authenticated_platform_forwarding=args.authenticated_platform_forwarding,
+        )
     print(f"DevForge preview ready at {origin}/ ({revision})")
 
 
 def main():
     try:
-        if len(sys.argv) == 7 and sys.argv[1] == "_serve":
-            _, _, port, bind, origin, revision, endpoint = sys.argv
-            serve(int(port), bind, origin, revision, Path(endpoint))
+        if len(sys.argv) in (7, 8) and sys.argv[1] == "_serve":
+            _, _, port, bind, origin, revision, endpoint, *flags = sys.argv
+            if flags not in ([], [PLATFORM_FORWARDING_FLAG]):
+                raise ValueError("invalid preview service options")
+            serve(
+                int(port), bind, origin, revision, Path(endpoint),
+                authenticated_platform_forwarding=bool(flags),
+            )
             return 0
 
-        parser = argparse.ArgumentParser(description=__doc__)
+        parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
         parser.add_argument("action", choices=("start", "restart"))
         parser.add_argument("--port", type=int, default=3000)
         parser.add_argument("--bind", choices=("127.0.0.1", "0.0.0.0"), default="127.0.0.1")
         parser.add_argument("--origin", help="exact approved browser origin")
+        parser.add_argument(
+            PLATFORM_FORWARDING_FLAG, action="store_true",
+            help="confirm the platform isolates the listener behind owner-authenticated forwarding",
+        )
         args = parser.parse_args()
         if not 1 <= args.port <= 65535:
             parser.error("port must be between 1 and 65535")

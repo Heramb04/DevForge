@@ -78,12 +78,17 @@ Open `http://127.0.0.1:3000/` on the forwarding machine. Cloud Chrome on
 the serving machine can also use the loopback address directly.
 
 For an authenticated HTTP preview, the owner can open **Edit Environment →
-HTTP Previews**, add port **3000**, and choose **Apply to this chat**. In the
-serving checkout, set `APP_PREVIEW_ORIGIN` to the exact HTTPS origin issued
-by the platform, with no trailing slash, then run:
+HTTP Previews**, add port **3000**, and choose **Apply to this chat**. Before
+using a non-loopback bind, confirm that the provider isolates the listener
+from direct access and restricts access through the preview forwarder to the
+authenticated owner. Keep the loopback setup if either condition is unverified.
+Set `APP_PREVIEW_ORIGIN` to the exact platform-issued HTTPS origin without a
+trailing slash. The flag below confirms the provider precondition, and the
+shell guard requires the origin before invoking restart.
 
 ```sh
-./scripts/preview restart --bind 0.0.0.0 --origin "$APP_PREVIEW_ORIGIN"
+./scripts/preview restart --bind 0.0.0.0 --authenticated-platform-forwarding \
+  --origin "${APP_PREVIEW_ORIGIN:?Set the platform-issued HTTPS origin}"
 ```
 
 The authenticated forwarder must preserve that authority in `Host` and the
