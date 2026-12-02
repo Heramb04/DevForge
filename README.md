@@ -30,10 +30,10 @@ python3 -m unittest discover -s tests -v
 
 The command and suite run offline in a full checkout. To reconstruct the
 evidence, read the fixture commit ID from the manifest. Use
-`git cat-file -t <commit>` to confirm it is a commit, then use
-`git ls-tree <commit> -- fixtures/category_totals.py` to confirm the
-regular blob entry and get its object ID. Read the bytes with
-`git cat-file blob <object-id>` and hash each manifest range.
+`git --no-replace-objects cat-file -t <commit>` to confirm it is a commit, then use
+`git --no-replace-objects ls-tree <commit> -- fixtures/category_totals.py` to confirm
+the regular blob entry and get its object ID. Read the bytes with
+`git --no-replace-objects cat-file blob <object-id>` and hash each manifest range.
 
 Lines are one-based and inclusive. Each LF byte (`0A`) ends a line and belongs
 to that line. CRLF retains both bytes. A nonempty unterminated final line

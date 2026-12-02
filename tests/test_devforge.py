@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = Path("challenges/category-totals-v1.json")
 FIXTURE = Path("fixtures/category_totals.py")
 CHALLENGE = "category-totals-v1"
+PINNED_FIXTURE_COMMIT = "211c54c90d3bc3021771f67b65c107e720e1fb4e"
 PINNED_EXCERPTS = (
     (1, 2, b"def category_totals(entries):\n    totals = {}\n",
      "a96ee91a58e0b83bcf47244f11fa5a0ff5746682b7c2f48c43d8a2032358ee23"),
@@ -71,7 +72,6 @@ class ChallengeTests(unittest.TestCase):
 
 class PublishedChallengeTests(ChallengeTests):
     def test_repeatable_output_contains_exact_excerpts(self):
-        manifest = json.loads((ROOT / MANIFEST).read_text(encoding="utf-8"))
         first = run_cli(ROOT)
         second = run_cli(ROOT)
         self.assertEqual(first.returncode, 0, first.stderr)
@@ -87,14 +87,15 @@ class PublishedChallengeTests(ChallengeTests):
             b"Expected: tools 7, paper 1\n"
         )
         evidence = b"".join(
-            b"\n" + citation_label(manifest["commit"], start, end, digest) + excerpt
+            b"\n" + citation_label(PINNED_FIXTURE_COMMIT, start, end, digest) + excerpt
             for start, end, excerpt, digest in PINNED_EXCERPTS
         )
         self.assertEqual(first.stdout, summary + evidence)
 
     def test_reconstruct_pinned_citations_directly_with_git(self):
         manifest = json.loads((ROOT / MANIFEST).read_text(encoding="utf-8"))
-        commit = manifest["commit"]
+        commit = PINNED_FIXTURE_COMMIT
+        self.assertEqual(manifest["commit"], commit)
         self.assertEqual(git(ROOT, "cat-file", "-t", commit), b"commit\n")
         tree = git(ROOT, "ls-tree", "-z", commit, "--", FIXTURE.as_posix())
         metadata, path = tree.split(b"\t")
