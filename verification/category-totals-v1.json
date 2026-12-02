@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "challenge_id": "category-totals-v1",
+  "cases": [
+    {
+      "id": "published",
+      "entries": [["tools", 2], ["paper", 1], ["tools", 5]],
+      "expected": {"tools": 7, "paper": 1}
+    },
+    {
+      "id": "repeated-pair",
+      "entries": [["paper", 2], ["paper", 3], ["paper", 2]],
+      "expected": {"paper": 7}
+    }
+  ]
+}
