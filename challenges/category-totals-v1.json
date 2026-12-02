@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "challenge_id": "category-totals-v1",
+  "challenge_version": 1,
+  "repository": "github.com/Heramb04/DevForge",
+  "commit": "211c54c90d3bc3021771f67b65c107e720e1fb4e",
+  "prompt": "Which line explains why the first tools amount (2) is lost when tools appears again?",
+  "example": [["tools", 2], ["paper", 1], ["tools", 5]],
+  "observed": {"tools": 5, "paper": 1},
+  "expected": {"tools": 7, "paper": 1},
+  "citations": [
+    {
+      "path": "fixtures/category_totals.py",
+      "start_line": 1,
+      "end_line": 2,
+      "sha256": "a96ee91a58e0b83bcf47244f11fa5a0ff5746682b7c2f48c43d8a2032358ee23"
+    },
+    {
+      "path": "fixtures/category_totals.py",
+      "start_line": 3,
+      "end_line": 4,
+      "sha256": "95ac911544668558bf277440ff3053a42f66d2d582482e10a6a67e9897b41cb6"
+    },
+    {
+      "path": "fixtures/category_totals.py",
+      "start_line": 5,
+      "end_line": 5,
+      "sha256": "5e02bd5807bc9d97f26fa364c050d1fc724cdb2a7183978dbf427e7ae71b7ab8"
+    }
+  ]
+}

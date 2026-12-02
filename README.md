@@ -1,2 +1,45 @@
 # DevForge
 An agentic engineering mentor that helps developers understand, improve, verify and showcase their software engineering capabilities. OpenAIxGFG
+
+## Issue a source-backed challenge
+
+From the root of a full Git checkout, use Python 3.10 or later and Git:
+
+```sh
+python3 -I devforge.py issue category-totals-v1
+```
+
+The command asks why the second `tools` entry overwrites the first. It prints
+the example, observed and expected totals, and three verified excerpts in
+manifest order. Every citation includes the repository label, full fixture
+commit ID, source path, inclusive line range, and SHA-256 digest.
+
+The challenge manifest is `challenges/category-totals-v1.json`. It pins the
+fixture commit and allowlisted path. The repository label identifies the
+release and works with any checkout URL. The CLI reads the source as data
+from local Git objects. The fixture in the working tree can be edited or
+deleted without changing the result. Git object replacements and lazy
+fetching are disabled. If any citation fails verification, the command
+exits nonzero with a diagnostic on stderr and leaves stdout empty.
+
+### Verify the evidence
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+The command and suite run offline in a full checkout. To reconstruct the
+evidence, read the fixture commit ID from the manifest. Use
+`git --no-replace-objects cat-file -t <commit>` to confirm it is a commit, then use
+`git --no-replace-objects ls-tree <commit> -- fixtures/category_totals.py` to confirm
+the regular blob entry and get its object ID. Read the bytes with
+`git --no-replace-objects cat-file blob <object-id>` and hash each manifest range.
+
+Lines are one-based and inclusive. Each LF byte (`0A`) ends a line and belongs
+to that line. CRLF retains both bytes. A nonempty unterminated final line
+counts once, a trailing LF adds no extra line, and an empty blob has zero
+lines. SHA-256 covers the exact selected bytes, including original line
+terminators. The CLI verifies the digest before validating the excerpt as
+UTF-8 and displaying its bytes.
+
+Changes to the exercise or citation contract require a new challenge version.
