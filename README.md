@@ -70,6 +70,9 @@ lets active requests finish, leaves unrelated listeners alone, and checks
 that the new challenge response reports the checkout's full Git revision.
 Both commands listen only on loopback by default.
 
+Verification requires the revision loaded by the tab. Reload an open tab
+after a revision change to run fixtures again.
+
 ### Owner access from Codex Cloud
 
 On a serving environment with SSH access, use an authenticated private

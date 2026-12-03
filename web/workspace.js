@@ -4,6 +4,7 @@ const element = (id) => document.getElementById(id);
 const fixtureNames = { baseline: "Baseline", incomplete: "Incomplete", reference: "Reference" };
 const caseNames = { published: "Published example", "repeated-pair": "Held-back case" };
 const outcomeIcons = { pass: "✓", fail: "×", timeout: "◷", error: "!" };
+const revisionErrors = new Set(["app_revision_required", "invalid_app_revision", "stale_app_revision"]);
 const messages = {
   busy: "A fixture is already running. Try again in a moment.",
   challenge_unavailable: "The pinned challenge is unavailable.",
@@ -236,12 +237,17 @@ async function runFixture(event) {
   try {
     const response = await fetch("/api/v1/verify", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-DevForge-App-Revision": challenge.app_revision,
+      },
       body: JSON.stringify({ fixture_id: fixtureId }),
       signal: controller.signal,
     });
     const data = await response.json();
-    if (response.ok && data.app_revision !== challenge.app_revision) {
+    const code = data.error?.code;
+    const needsReload = response.ok ? data.app_revision !== challenge.app_revision : revisionErrors.has(code);
+    if (needsReload) {
       clearRun();
       select.disabled = true;
       button.disabled = true;
@@ -250,7 +256,6 @@ async function runFixture(event) {
     }
     if (version !== selectionVersion) return;
     if (!response.ok) {
-      const code = data.error?.code;
       setRunStatus(messages[code] || "The fixture request failed. Try again.", "error");
       return;
     }

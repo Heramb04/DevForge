@@ -72,7 +72,7 @@ class PreviewTests(unittest.TestCase):
             client.close()
 
     def verify(self, body=REQUEST, **headers):
-        defaults = {"Origin": ORIGIN, "Content-Type": JSON_TYPE}
+        defaults = {"Origin": ORIGIN, "Content-Type": JSON_TYPE, preview.REVISION_HEADER: REVISION}
         return self.request("POST", preview.VERIFY_ROUTE, body, **{**defaults, **headers})
 
     def assert_error(self, response, status, code):
@@ -153,13 +153,14 @@ class PreviewTests(unittest.TestCase):
     def test_duplicate_and_ambiguous_framing_headers_are_rejected(self):
         headers = [
             f"Host: {AUTHORITY}", f"Origin: {ORIGIN}", f"Content-Type: {JSON_TYPE}",
-            f"Content-Length: {len(REQUEST)}",
+            f"Content-Length: {len(REQUEST)}", f"{preview.REVISION_HEADER}: {REVISION}",
         ]
         for extra, status, code in (
             (f"Host: {AUTHORITY}", 403, "rejected_host"),
             (f"Origin: {ORIGIN}", 403, "rejected_origin"),
             (f"Content-Type: {JSON_TYPE}", 415, "unsupported_media_type"),
             (f"Content-Length: {len(REQUEST)}", 400, "invalid_input"),
+            (f"{preview.REVISION_HEADER}: {REVISION}", 400, "invalid_app_revision"),
             ("Transfer-Encoding: chunked", 400, "invalid_input"),
             ("Expect: 100-continue", 400, "invalid_input"),
         ):
@@ -177,6 +178,24 @@ class PreviewTests(unittest.TestCase):
                     client.close()
         self.verifier.assert_not_called()
 
+    def test_verification_requires_the_current_revision_before_calling_the_verifier(self):
+        legacy_headers = {"Origin": ORIGIN, "Content-Type": JSON_TYPE}
+        self.assert_error(
+            self.request("POST", preview.VERIFY_ROUTE, REQUEST, **legacy_headers),
+            428, "app_revision_required",
+        )
+        for value in ("", REVISION[:-1], "z" * 40, f"{REVISION}, {REVISION}"):
+            with self.subTest(value=value):
+                self.assert_error(
+                    self.verify(**{preview.REVISION_HEADER: value}), 400, "invalid_app_revision",
+                )
+        self.assert_error(
+            self.verify(**{preview.REVISION_HEADER: HISTORICAL_COMMIT}), 409, "stale_app_revision",
+        )
+        self.verifier.assert_not_called()
+        self.assertEqual(self.verify()[0], 200)
+        self.verifier.assert_called_once_with("baseline")
+
     def test_trickled_body_cannot_extend_its_read_deadline(self):
         with patch.object(preview, "READ_SECONDS", 0.35):
             client = socket.create_connection(self.server.server_address, timeout=2)
@@ -184,6 +203,7 @@ class PreviewTests(unittest.TestCase):
                 headers = (
                     f"POST {preview.VERIFY_ROUTE} HTTP/1.1\r\nHost: {AUTHORITY}\r\n"
                     f"Origin: {ORIGIN}\r\nContent-Type: {JSON_TYPE}\r\n"
+                    f"{preview.REVISION_HEADER}: {REVISION}\r\n"
                     f"Content-Length: {len(REQUEST)}\r\n\r\n"
                 )
                 started = time.monotonic()

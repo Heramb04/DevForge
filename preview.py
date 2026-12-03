@@ -34,6 +34,7 @@ except ModuleNotFoundError as error:
 FIXTURE_IDS = ("baseline", "incomplete", "reference")
 CHALLENGE_ROUTE = "/api/v1/challenge"
 VERIFY_ROUTE = "/api/v1/verify"
+REVISION_HEADER = "X-DevForge-App-Revision"
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/workspace.css": ("workspace.css", "text/css; charset=utf-8"),
@@ -288,7 +289,14 @@ class PreviewHandler(BaseHTTPRequestHandler):
         fixture_id = self.read_fixture_id()
         if fixture_id is None:
             return
-        if self.server.challenge is None:
+        revisions = self.headers.get_all(REVISION_HEADER, ())
+        if not revisions:
+            self.reject(428, "app_revision_required")
+        elif len(revisions) != 1 or not re.fullmatch(r"[0-9a-f]{40}", revisions[0]):
+            self.reject(400, "invalid_app_revision")
+        elif revisions[0] != self.server.revision:
+            self.reject(409, "stale_app_revision")
+        elif self.server.challenge is None:
             self.reject(503, "challenge_unavailable")
         elif verify_fixture is None:
             self.reject(503, "verifier_unavailable")
