@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "challenge_id": "category-totals-v1",
+  "source": {
+    "commit": "211c54c90d3bc3021771f67b65c107e720e1fb4e",
+    "path": "fixtures/category_totals.py",
+    "start_line": 3,
+    "end_line": 4,
+    "sha256": "95ac911544668558bf277440ff3053a42f66d2d582482e10a6a67e9897b41cb6"
+  },
+  "records": [["ink", 4], ["tape", 3], ["ink", -1]],
+  "questions": [
+    "Ink total returned in the given order",
+    "Ink total returned in reverse order",
+    "Ink total a correct sum would return in either order"
+  ],
+  "choices": [
+    ["A", "The function keeps the first amount. A correct total sums every amount in that category."],
+    ["B", "The function keeps the last amount. A correct total sums every amount in that category."],
+    ["C", "The function and a correct total both keep the last amount."]
+  ],
+  "explanations": {
+    "prediction": "Line 4 replaces the current amount. In the given order, ink ends at −1. In reverse order, ink ends at 4. Summing 4 and −1 gives 3 in either order.",
+    "rule": "The assignment on line 4 keeps the last amount for each category. A correct sum adds every amount for that category, regardless of record order."
+  },
+  "rubric": {
+    "criteria": {"prediction": [-1, 4, 3], "rule": "B"},
+    "exercise": "category-order-transfer@1",
+    "id": "category-order-rubric@1",
+    "rules": {
+      "A": "first_by_key/sum_all_by_key",
+      "B": "last_by_key/sum_all_by_key",
+      "C": "last_by_key/last_by_key"
+    },
+    "unsure": "unassessed"
+  }
+}

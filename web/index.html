@@ -57,6 +57,41 @@
         </section>
       </div>
 
+      <section class="practice" aria-labelledby="practice-heading">
+        <div class="practice-head">
+          <h2 id="practice-heading">Comprehension practice</h2>
+          <button id="practice-source" class="practice-button" type="button" hidden>Go to source lines 3–4</button>
+        </div>
+        <p id="practice-status" role="status">Loading practice…</p>
+        <div id="practice-content" hidden>
+          <p>Records arrive in this order.</p>
+          <ol id="practice-records" class="practice-records"></ol>
+          <form id="practice-form" autocomplete="off">
+            <fieldset>
+              <legend>Predict the totals</legend>
+              <p id="practice-integer-note" class="practice-note">Use whole numbers. Include a minus sign for negative totals.</p>
+              <div id="practice-prediction" class="practice-prediction"></div>
+            </fieldset>
+            <fieldset>
+              <legend>Choose the rule</legend>
+              <div id="practice-choices" class="practice-choices"></div>
+            </fieldset>
+            <button type="submit" class="run-button">Check practice</button>
+          </form>
+          <div id="practice-assessment" class="practice-assessment" role="status" aria-atomic="true"></div>
+
+          <div class="practice-storage">
+            <h3>Save on this browser</h3>
+            <p id="practice-storage-note" class="practice-note">Answers are checked on this page. Saving is optional. The record stores exercise and rubric IDs and hashes, app and source revisions, whole-number answers or blanks, the selected rule or no choice, and both judgments. It has no automatic expiration. Shared Cloud Chrome saves to the remote browser profile.</p>
+            <div class="practice-actions">
+              <button id="practice-save" class="practice-button" type="button" aria-describedby="practice-storage-note" disabled>Save practice</button>
+              <button id="practice-delete" class="practice-button" type="button" disabled>Delete saved practice</button>
+            </div>
+            <p id="practice-storage-status" class="practice-note" role="status" aria-atomic="true"></p>
+          </div>
+        </div>
+      </section>
+
       <section class="verification" aria-labelledby="verification-heading">
         <div class="verification-head">
           <h2 id="verification-heading">Trusted fixture demonstration</h2>
