@@ -96,15 +96,18 @@ def comprehension_bytes(challenge):
         return None
 
     verified = json.loads(challenge)
+    source_revision = verified.get("commit")
     if (
         hashlib.sha256(rubric).hexdigest() != RUBRIC_SHA256
         or type(item.get("schema_version")) is not int
         or item.get("schema_version") != 1
         or item.get("challenge_id") != verified["challenge_id"]
+        or not isinstance(source_revision, str)
+        or not re.fullmatch(r"[0-9a-f]{40}", source_revision)
     ):
         return None
     cited_sources = [
-        {**{key: value for key, value in citation.items() if key != "excerpt"}, "commit": verified["commit"]}
+        {**{key: value for key, value in citation.items() if key != "excerpt"}, "commit": source_revision}
         for citation in verified["citations"]
     ]
     if item.get("source") not in cited_sources:

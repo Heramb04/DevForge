@@ -167,6 +167,16 @@ class PreviewTests(unittest.TestCase):
                     self.assertIsNone(preview.comprehension_bytes(challenge))
         self.verifier.assert_not_called()
 
+    def test_comprehension_requires_an_explicit_canonical_source_revision(self):
+        verified = json.loads(self.server.challenge)
+        for commit in (None, HISTORICAL_COMMIT.upper(), HISTORICAL_COMMIT[:-1], f"{HISTORICAL_COMMIT}\n"):
+            with self.subTest(commit=commit):
+                invalid = {**verified, "commit": commit}
+                self.assertIsNone(preview.comprehension_bytes(preview.json_bytes(invalid)))
+        del verified["commit"]
+        self.assertIsNone(preview.comprehension_bytes(preview.json_bytes(verified)))
+        self.verifier.assert_not_called()
+
     def test_comprehension_is_read_only_and_unavailability_leaves_verification_available(self):
         post = self.request("POST", preview.COMPREHENSION_ROUTE, b"{}", Origin=ORIGIN)
         self.assert_error(post, 405, "method_not_allowed")

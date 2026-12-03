@@ -248,14 +248,22 @@ h2 { font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.
 .practice-head, .practice-actions { display: flex; flex-wrap: wrap; gap: 0.55rem 1rem; }
 .practice-head { justify-content: space-between; align-items: center; margin-bottom: 0.85rem; }
 .practice-records {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0.35rem 0 1rem;
-  padding-inline-start: 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  max-inline-size: 28rem;
+  margin: 0.45rem 0 1rem;
+  padding: 0;
+  list-style: decimal inside;
   font-family: var(--mono);
 }
-.practice-records li { padding-inline-end: 0.7rem; }
+.practice-records li {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--rule);
+  background: var(--paper-light);
+  overflow-wrap: anywhere;
+}
+.practice-records li::marker { color: var(--copper); font-weight: 750; }
 .practice fieldset { min-inline-size: 0; margin: 0 0 1rem; padding: 0.7rem; border: 1px solid var(--rule); }
 .practice legend { padding-inline: 0.3rem; font-weight: 750; }
 .practice-note { color: var(--quiet); font-size: 0.9rem; }
@@ -370,6 +378,7 @@ h2 { font-size: 1.25rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.
 @media (max-width: 25rem) {
   .masthead-inner { min-height: 3.5rem; }
   .masthead-label { font-size: 0.63rem; }
+  .practice-records { grid-template-columns: minmax(0, 1fr); }
   .example-entries { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.55rem; }
   .entry-group { padding: 0.52rem; }
   .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 3rem), 1fr)); }

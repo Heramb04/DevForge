@@ -303,6 +303,7 @@ function renderChallenge(data) {
 
 async function loadChallenge() {
   const status = element("challenge-status");
+  const storage = wirePracticeStorage();
   try {
     const response = await fetch("/api/v1/challenge", { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Challenge request failed");
@@ -311,9 +312,11 @@ async function loadChallenge() {
     challenge = data;
     renderChallenge(challenge);
     status.hidden = true;
-    void loadPractice(data);
+    void loadPractice(data, storage);
   } catch {
     status.textContent = "The pinned challenge is unavailable. Reload to try again.";
+    element("practice-status").textContent = "Comprehension practice is unavailable.";
+    element("main").append(element("practice"));
   }
 }
 
@@ -323,15 +326,20 @@ const judgmentLabels = { met: "Met", not_met: "Not met", unassessed: "Unassessed
 const fullRevision = /^[0-9a-f]{40}$/;
 const sha256 = /^[0-9a-f]{64}$/;
 
+function isFullRevision(value) {
+  return typeof value === "string" && value.length === 40 && fullRevision.test(value);
+}
+
 function validatePractice(item, challengeData) {
   const source = item?.source;
   const cite = challengeData.citations.find(
     (citation) => citation.start_line === 3 && citation.end_line === 4,
   );
   const rubric = item?.rubric;
-  if (item?.schema_version !== 1 || !fullRevision.test(item.app_revision)
+  if (item?.schema_version !== 1 || !isFullRevision(item.app_revision)
       || item.app_revision !== challengeData.app_revision || item.challenge_id !== challengeData.challenge_id
-      || !source || !cite || source.commit !== challengeData.commit || source.path !== cite.path
+      || !isFullRevision(source?.commit) || !isFullRevision(challengeData.commit)
+      || source.commit !== challengeData.commit || !cite || source.path !== cite.path
       || source.start_line !== cite.start_line || source.end_line !== cite.end_line || source.sha256 !== cite.sha256
       || rubric?.exercise !== "category-order-transfer@1" || rubric.id !== "category-order-rubric@1"
       || !sha256.test(item.item_sha256) || !sha256.test(item.rubric_sha256)
@@ -388,7 +396,7 @@ function checkedSavedPractice(item, raw) {
   if (!saved || !Array.isArray(saved.prediction) || saved.prediction.length !== 3
       || !saved.prediction.every((value) => value === null || Number.isSafeInteger(value))
       || (saved.rule !== null && !practiceRules.includes(saved.rule))
-      || typeof saved.app_revision !== "string" || !fullRevision.test(saved.app_revision)) {
+      || !isFullRevision(saved.app_revision)) {
     throw new Error("Invalid saved practice answers");
   }
 
@@ -453,45 +461,99 @@ function renderPracticeFields(item) {
   return inputs;
 }
 
-function wirePractice(item, inputs) {
-  const form = element("practice-form");
+function wirePracticeStorage() {
   const save = element("practice-save");
   const remove = element("practice-delete");
   const storageStatus = element("practice-storage-status");
-  const assessment = element("practice-assessment");
-  let checked = null;
+  let record = null;
   let savedRaw;
+  let stale = false;
 
   function updateActions() {
     const hasSaved = typeof savedRaw === "string";
     save.textContent = hasSaved ? "Replace saved practice" : "Save practice";
-    save.disabled = checked === null || savedRaw === undefined;
-    remove.disabled = !hasSaved;
+    save.disabled = record === null || savedRaw === undefined || stale;
+    remove.disabled = !hasSaved || stale;
   }
 
   try {
     savedRaw = localStorage.getItem(practiceStorageKey);
-    if (savedRaw !== null) {
-      const saved = checkedSavedPractice(item, savedRaw);
-      inputs.forEach((input, index) => {
-        input.value = saved.prediction[index] === null ? "" : String(saved.prediction[index]);
-      });
-      if (saved.rule !== null) form.elements["practice-rule"].value = saved.rule;
-      checked = saved;
-      showPracticeAssessment(item, saved, saved.rule === null ? "No rule selected." : `You chose rule ${saved.rule}.`);
-      storageStatus.textContent = "Saved practice loaded from this browser.";
-    }
   } catch {
-    storageStatus.textContent = savedRaw === undefined ? "Browser storage is unavailable."
-      : "Saved practice could not be validated. You can explicitly replace or delete it.";
+    storageStatus.textContent = "Browser storage is unavailable.";
   }
   updateActions();
+
+  function changeSaved(action, errorMessage) {
+    try {
+      const storage = localStorage;
+      if (storage.getItem(practiceStorageKey) !== savedRaw) {
+        stale = true;
+        storageStatus.textContent = "Saved practice changed in another tab. Reload before saving or deleting.";
+      } else {
+        action(storage);
+      }
+      updateActions();
+    } catch {
+      storageStatus.textContent = errorMessage;
+    }
+  }
+
+  save.addEventListener("click", () => {
+    if (save.disabled) return;
+    changeSaved((storage) => {
+      const replacement = savedRaw !== null;
+      const next = JSON.stringify(record);
+      storage.setItem(practiceStorageKey, next);
+      savedRaw = next;
+      storageStatus.textContent = replacement ? "Saved practice replaced." : "Practice saved to this browser.";
+    }, "Could not save practice to this browser.");
+  });
+  remove.addEventListener("click", () => {
+    if (remove.disabled) return;
+    changeSaved((storage) => {
+      storage.removeItem(practiceStorageKey);
+      savedRaw = null;
+      storageStatus.textContent = "Saved practice deleted.";
+    }, "Could not delete saved practice.");
+  });
+
+  return {
+    restore(item) {
+      if (stale || typeof savedRaw !== "string") return null;
+      try {
+        const saved = checkedSavedPractice(item, savedRaw);
+        storageStatus.textContent = "Saved practice loaded from this browser.";
+        return saved;
+      } catch {
+        storageStatus.textContent = "Saved practice could not be validated. You can explicitly replace or delete it.";
+        return null;
+      }
+    },
+    setAssessment(assessment) {
+      record = assessment;
+      updateActions();
+    },
+  };
+}
+
+function wirePractice(item, inputs, storage) {
+  const form = element("practice-form");
+  const assessment = element("practice-assessment");
+  let checked = storage.restore(item);
+  if (checked !== null) {
+    inputs.forEach((input, index) => {
+      input.value = checked.prediction[index] === null ? "" : String(checked.prediction[index]);
+    });
+    if (checked.rule !== null) form.elements["practice-rule"].value = checked.rule;
+    showPracticeAssessment(item, checked, checked.rule === null ? "No rule selected." : `You chose rule ${checked.rule}.`);
+    storage.setAssessment(practiceRecord(item, checked));
+  }
 
   form.addEventListener("input", () => {
     if (checked === null) return;
     checked = null;
     assessment.textContent = "Answers changed. Check practice again.";
-    updateActions();
+    storage.setAssessment(null);
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -503,41 +565,11 @@ function wirePractice(item, inputs) {
     const ruleResponse = selected === "unsure" ? "You chose Unsure."
       : checked.rule === null ? "No rule selected." : `You chose rule ${checked.rule}.`;
     showPracticeAssessment(item, checked, ruleResponse);
-    updateActions();
-  });
-  save.addEventListener("click", () => {
-    if (checked === null) return;
-    try {
-      const current = localStorage.getItem(practiceStorageKey);
-      if (current !== savedRaw) {
-        savedRaw = current;
-        storageStatus.textContent = "Saved practice changed in another tab. Review the save option before trying again.";
-        updateActions();
-        return;
-      }
-      const replacement = savedRaw !== null;
-      const record = JSON.stringify(practiceRecord(item, checked));
-      localStorage.setItem(practiceStorageKey, record);
-      savedRaw = record;
-      storageStatus.textContent = replacement ? "Saved practice replaced." : "Practice saved to this browser.";
-      updateActions();
-    } catch {
-      storageStatus.textContent = "Could not save practice to this browser.";
-    }
-  });
-  remove.addEventListener("click", () => {
-    try {
-      localStorage.removeItem(practiceStorageKey);
-      savedRaw = null;
-      storageStatus.textContent = "Saved practice deleted.";
-      updateActions();
-    } catch {
-      storageStatus.textContent = "Could not delete saved practice.";
-    }
+    storage.setAssessment(checked);
   });
 }
 
-async function loadPractice(challengeData) {
+async function loadPractice(challengeData, storage) {
   const status = element("practice-status");
   try {
     const response = await fetch("/api/v1/comprehension", { signal: AbortSignal.timeout(10000) });
@@ -554,7 +586,7 @@ async function loadPractice(challengeData) {
       const signed = amount < 0 ? `−${Math.abs(amount)}` : `+${amount}`;
       element("practice-records").append(make("li", `${category} ${signed}`));
     }
-    wirePractice(item, renderPracticeFields(item));
+    wirePractice(item, renderPracticeFields(item), storage);
     sourceLink.hidden = false;
     element("practice-content").hidden = false;
     status.hidden = true;

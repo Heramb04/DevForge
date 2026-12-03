@@ -83,8 +83,10 @@ Answers leave browser memory only when you choose **Save practice** or
 **Replace saved practice**. One origin-scoped browser record stores the
 versioned exercise and rubric IDs and hashes, app and source revisions,
 normalized answers and both judgments. It has no automatic expiration.
-**Delete saved practice** removes that record. Shared Cloud Chrome uses the
-remote browser profile.
+**Delete saved practice** removes that record, even when the exercise is
+unavailable. If the browser record changes in another tab, reload the page
+before replacing or deleting it. Shared Cloud Chrome uses the remote browser
+profile.
 
 ### Owner access from Codex Cloud
 
