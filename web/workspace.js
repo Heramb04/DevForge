@@ -303,7 +303,7 @@ function renderChallenge(data) {
 
 async function loadChallenge() {
   const status = element("challenge-status");
-  const storage = wirePracticeStorage();
+  let loadedChallenge = null;
   try {
     const response = await fetch("/api/v1/challenge", { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Challenge request failed");
@@ -312,12 +312,11 @@ async function loadChallenge() {
     challenge = data;
     renderChallenge(challenge);
     status.hidden = true;
-    void loadPractice(data, storage);
+    loadedChallenge = data;
   } catch {
     status.textContent = "The pinned challenge is unavailable. Reload to try again.";
-    element("practice-status").textContent = "Comprehension practice is unavailable.";
-    element("main").append(element("practice"));
   }
+  await loadPractice(loadedChallenge);
 }
 
 const practiceStorageKey = "devforge.comprehension.practice.v1";
@@ -476,12 +475,17 @@ function wirePracticeStorage() {
     remove.disabled = !hasSaved || stale;
   }
 
-  try {
-    savedRaw = localStorage.getItem(practiceStorageKey);
-  } catch {
-    storageStatus.textContent = "Browser storage is unavailable.";
+  function readSaved() {
+    try {
+      savedRaw = localStorage.getItem(practiceStorageKey);
+      storageStatus.textContent = "";
+    } catch {
+      savedRaw = undefined;
+      storageStatus.textContent = "Browser storage is unavailable.";
+    }
+    updateActions();
   }
-  updateActions();
+  readSaved();
 
   function changeSaved(action, errorMessage) {
     try {
@@ -519,7 +523,10 @@ function wirePracticeStorage() {
 
   return {
     restore(item) {
-      if (stale || typeof savedRaw !== "string") return null;
+      if (stale) return null;
+      // The exercise fetch can finish after another tab changes the record.
+      readSaved();
+      if (typeof savedRaw !== "string") return null;
       try {
         const saved = checkedSavedPractice(item, savedRaw);
         storageStatus.textContent = "Saved practice loaded from this browser.";
@@ -569,9 +576,40 @@ function wirePractice(item, inputs, storage) {
   });
 }
 
-async function loadPractice(challengeData, storage) {
+const practiceControls = {
+  "practice-status": "p",
+  "practice-source": "button",
+  "practice-content": "div",
+  "practice-records": "ol",
+  "practice-form": "form",
+  "practice-prediction": "div",
+  "practice-choices": "div",
+  "practice-assessment": "div",
+  "practice-save": "button",
+  "practice-delete": "button",
+  "practice-storage-status": "p",
+};
+
+async function loadPractice(challengeData) {
+  const section = element("practice");
+  if (!section) return;
   const status = element("practice-status");
+  const compatible = section.dataset.practiceUi === "1" && Object.entries(practiceControls).every(([id, tag]) => {
+    const control = element(id);
+    return control?.localName === tag && section.contains(control);
+  });
+  if (!compatible) {
+    if (status) status.textContent = "Reload this page to open comprehension practice.";
+    return;
+  }
+
   try {
+    const storage = wirePracticeStorage();
+    if (!challengeData) {
+      status.textContent = "Comprehension practice is unavailable.";
+      element("main").append(section);
+      return;
+    }
     const response = await fetch("/api/v1/comprehension", { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Practice unavailable");
     const item = await response.json();

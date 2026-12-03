@@ -88,6 +88,9 @@ unavailable. If the browser record changes in another tab, reload the page
 before replacing or deleting it. Shared Cloud Chrome uses the remote browser
 profile.
 
+Run the offline browser-state unit tests with `node --test tests/test_practice_ui.cjs`
+(Node.js 18+).
+
 ### Owner access from Codex Cloud
 
 On a serving environment with SSH access, use an authenticated private
