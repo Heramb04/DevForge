@@ -94,6 +94,7 @@
             <section class="review-step" aria-labelledby="patch-run-heading">
               <h3 id="patch-run-heading">Fixture behavior</h3>
               <button id="run-patch" class="run-button" type="button">Run this patch</button>
+              <p id="transfer-gate" class="review-status">Complete a patch run to unlock transfer and saving.</p>
               <p id="patch-run-status" class="review-status" role="status" aria-atomic="true"></p>
               <table id="patch-case-table" class="case-table" hidden>
                 <caption class="visually-hidden">Candidate fixture results</caption>
@@ -101,7 +102,7 @@
                 <tbody id="patch-case-results"></tbody>
               </table>
             </section>
-            <section class="review-step" aria-labelledby="transfer-heading">
+            <section id="review-transfer" class="review-step" aria-labelledby="transfer-heading" hidden>
               <h3 id="transfer-heading">Transfer the finding</h3>
               <p>Predict the candidate and required <code>wire</code> totals for each input.</p>
               <form id="transfer-form" novalidate>

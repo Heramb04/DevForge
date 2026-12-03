@@ -47,3 +47,16 @@ a:focus-visible, .evidence:focus-visible { outline: 3px solid var(--copper); out
 @media (hover: none), (prefers-reduced-motion: reduce) {
   .evidence .plane, .evidence:is(:hover,:focus-visible) .plane { transform: none; transition: none; box-shadow: none; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view(block)) {
+    .planes {
+      animation: evidence-rise linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% cover 45%;
+    }
+    @keyframes evidence-rise {
+      from { translate: 0 .75rem; }
+      to { translate: 0 0; }
+    }
+  }
+}

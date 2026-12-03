@@ -230,7 +230,7 @@ function fillReviewRecords(id, records) {
     make("li", `${category} ${amount < 0 ? "−" : "+"}${Math.abs(amount)}`)));
 }
 
-function wirePatchRun(item, invalidate) {
+function wirePatchRun(item, invalidate, setCompleted) {
   const button = element("run-patch");
   const status = element("patch-run-status");
   const table = element("patch-case-table");
@@ -239,6 +239,7 @@ function wirePatchRun(item, invalidate) {
   button.addEventListener("click", async () => {
     if (active || workbenchStale || button.disabled) return;
     active = true;
+    setCompleted(false);
     button.setAttribute("aria-disabled", "true");
     results.replaceChildren();
     table.hidden = true;
@@ -264,6 +265,7 @@ function wirePatchRun(item, invalidate) {
         table.hidden = false;
         const [published, heldBack] = data.cases;
         status.textContent = `Published example ${published.outcome === "pass" ? "passed" : "failed"}. Held-back case ${heldBack.outcome === "pass" ? "passed" : "failed"}.`;
+        setCompleted(true);
       } else {
         invalidate("Patch evidence could not be verified. Reload this page to review the patch.");
       }
@@ -282,10 +284,11 @@ function wireWrittenReview(item, storage) {
   let current = null;
   let transfer = null;
   let predictionEdited = false;
+  let verificationCompleted = false;
   const reviewForm = element("prediction-form");
   const transferForm = element("transfer-form");
   function updateSave() {
-    storage.setRecord(!predictionEdited && current?.written && transfer
+    storage.setRecord(verificationCompleted && !predictionEdited && current?.written && transfer
       ? reviewRecord(item, current.prediction, current.citation, transfer) : null);
   }
 
@@ -362,6 +365,7 @@ function wireWrittenReview(item, storage) {
   });
   transferForm.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (!verificationCompleted) return;
     const values = [1, 2, 3, 4].map((index) => reviewInteger(element(`transfer-${index}`).value));
     if (values.includes(null) || !element("transfer-explanation").value.trim()) {
       element("transfer-status").textContent = "Enter all four whole-number totals and a sentence explaining the difference.";
@@ -373,6 +377,13 @@ function wireWrittenReview(item, storage) {
     element("transfer-status").textContent = `Transfer totals ${met ? "meet the key" : "need revision"}. For the first input, the candidate returns ${answer[0]} and the required total is ${answer[1]}. For the changed input, the candidate returns ${answer[2]} and the required total is ${answer[3]}.`;
     updateSave();
   });
+
+  return (completed) => {
+    verificationCompleted = completed;
+    element("review-transfer").hidden = !completed;
+    element("transfer-gate").hidden = completed;
+    updateSave();
+  };
 }
 
 async function startPatchReview(challengeData) {
@@ -408,9 +419,14 @@ async function startPatchReview(challengeData) {
     if (!response.ok) throw new Error("Review unavailable");
     const item = await response.json();
     if (workbenchStale) return;
+    if (reviewSha(item?.app_revision, 40) && reviewSha(challengeData.app_revision, 40)
+        && item.app_revision !== challengeData.app_revision) {
+      invalidateWorkbench();
+      return;
+    }
     if (!reviewMatches(item, challengeData)) throw new Error("Review evidence mismatch");
-    wireWrittenReview(item, storage);
-    wirePatchRun(item, disableReview);
+    const setCompleted = wireWrittenReview(item, storage);
+    wirePatchRun(item, disableReview, setCompleted);
     storage.restore(item);
     status.hidden = true;
     steps.hidden = false;
