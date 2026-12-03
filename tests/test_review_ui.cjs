@@ -6,8 +6,10 @@ const { join } = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
 
+const reviewSource = readFileSync(join(__dirname, "../web/review.js"), "utf8");
+const workspaceSource = readFileSync(join(__dirname, "../web/workspace.js"), "utf8");
 const ui = vm.createContext({});
-vm.runInContext(readFileSync(join(__dirname, "../web/review.js"), "utf8"), ui);
+vm.runInContext(reviewSource, ui);
 const item = {
   schema_version: 1, item_id: "category-patch-review@2", rubric_id: "category-patch-review-rubric@2",
   challenge_id: "category-totals-v1", app_revision: "1".repeat(40), item_sha256: "2".repeat(64),
@@ -63,5 +65,100 @@ test("saved records contain only structured fields and re-check criteria", () =>
   ]) {
     ui.raw = JSON.stringify(corrupt);
     assert.equal(run("checkedReviewRecord(item, raw)"), null);
+  }
+});
+
+test("both written fields opt out of browser spelling and form history", () => {
+  const html = readFileSync(join(__dirname, "../web/index.html"), "utf8");
+  for (const id of ["review-recommendation", "transfer-explanation"]) {
+    const field = html.match(new RegExp(`<textarea\\b[^>]*\\bid="${id}"[^>]*>`));
+    assert.ok(field, id);
+    assert.match(field[0], /\bspellcheck="false"/);
+    assert.match(field[0], /\bautocomplete="off"/);
+  }
+});
+
+function setupWorkbench(raw = null) {
+  const key = "devforge.patch-review.practice.v2";
+  const saved = new Map([["unrelated-preference", "keep"]]);
+  if (raw !== null) saved.set(key, raw);
+  const mutations = [];
+  const elements = new Map();
+  function object() {
+    return {
+      textContent: "", hidden: false, disabled: false, value: "baseline", dataset: { reviewUi: "2" },
+      handlers: new Map(),
+      addEventListener(name, handler) { this.handlers.set(name, handler); },
+      replaceChildren(...children) { this.children = children; },
+      setAttribute() {},
+      removeAttribute() {},
+    };
+  }
+  function node(id) {
+    if (!elements.has(id)) elements.set(id, object());
+    return elements.get(id);
+  }
+  const context = vm.createContext({
+    item,
+    document: { getElementById: node, createElement: object, createTextNode: (text) => text },
+    AbortSignal,
+    fetch: async () => ({ ok: true, json: async () => item }),
+    localStorage: {
+      getItem: (entry) => saved.get(entry) ?? null,
+      setItem: (entry, value) => { mutations.push(["set", entry]); saved.set(entry, value); },
+      removeItem: (entry) => { mutations.push(["delete", entry]); saved.delete(entry); },
+    },
+  });
+  vm.runInContext(reviewSource, context);
+  const definitions = workspaceSource.replace(/\nloadChallenge\(\);\s*$/, "\n");
+  assert.notEqual(definitions, workspaceSource);
+  vm.runInContext(definitions, context);
+  return { key, saved, mutations, node, context, run: (source) => vm.runInContext(source, context) };
+}
+
+test("a historical app revision is labeled without restoring answers and remains deletable", () => {
+  const original = { ...record(), app_revision: "7".repeat(40) };
+  const { key, saved, mutations, node, run } = setupWorkbench(JSON.stringify(original));
+  run("reviewStorage().restore(item)");
+  assert.match(node("saved-review").textContent, new RegExp(`Historical review from app revision ${original.app_revision}`));
+  assert.doesNotMatch(node("saved-review").textContent, /prediction|transfer|line 12/);
+  assert.deepEqual(mutations, []);
+  assert.equal(node("save-review").disabled, true);
+  assert.equal(node("delete-review").disabled, false);
+  node("delete-review").handlers.get("click")();
+  assert.equal(node("saved-review").textContent, "");
+  assert.deepEqual(mutations, [["delete", key]]);
+  assert.equal(saved.get("unrelated-preference"), "keep");
+});
+
+test("either runner invalidates both result areas and disables written saving", async () => {
+  for (const trigger of ["general", "patch"]) {
+    const { mutations, node, run, context } = setupWorkbench();
+    context.harness = {};
+    // Exercise real runner handlers and the storage guard with an already checked review.
+    await run(`
+      challenge = item;
+      reviewMatches = () => true;
+      wireWrittenReview = (data, storage) => {
+        harness.storage = storage;
+        harness.record = reviewRecord(data, [4,8], {start_line:12,end_line:12}, [4,4,4,10]);
+        storage.setRecord(harness.record);
+      };
+      requestFixture = async () => ({ response: {ok: false}, needsReload: true });
+      startPatchReview(item);
+    `);
+    assert.equal(node("save-review").disabled, false);
+    if (trigger === "general") await run("runFixture({ preventDefault() {} })");
+    else await node("run-patch").handlers.get("click")();
+    for (const id of ["fixture", "run-fixture", "run-patch", "save-review"]) {
+      assert.equal(node(id).disabled, true, `${trigger} disables ${id}`);
+    }
+    for (const id of ["case-table", "patch-case-table", "review-steps"]) {
+      assert.equal(node(id).hidden, true, `${trigger} hides ${id}`);
+    }
+    assert.match(node("review-load").textContent, /Reload this page/);
+    run("harness.storage.setRecord(harness.record)");
+    assert.equal(node("save-review").disabled, true);
+    assert.deepEqual(mutations, []);
   }
 });

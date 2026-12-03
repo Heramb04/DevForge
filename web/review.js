@@ -80,6 +80,7 @@ function checkedReviewRecord(item, raw) {
       || cite.start_line < item.source.start_line || cite.end_line !== cite.start_line
       || cite.end_line > item.source.end_line || Object.keys(cite).length !== 2) return null;
   const rebuilt = reviewRecord(item, saved.prediction, cite, saved.transfer);
+  // Preserve provenance when validating a record for the historical label.
   rebuilt.app_revision = saved.app_revision;
   if (Object.keys(saved).length !== Object.keys(rebuilt).length
       || Object.entries(rebuilt).some(([key, value]) => !Object.hasOwn(saved, key)
@@ -98,12 +99,13 @@ function reviewStorage() {
   const snapshots = new Map();
   const stale = new Set();
   let record = null;
+  let savingDisabled = false;
 
   function update() {
     const hasSaved = typeof snapshots.get(reviewKey) === "string";
     const hasPrior = typeof snapshots.get(priorReviewKey) === "string";
     save.textContent = hasSaved ? "Replace saved practice" : "Save practice in this browser";
-    save.disabled = record === null || !snapshots.has(reviewKey) || stale.has(reviewKey);
+    save.disabled = savingDisabled || record === null || !snapshots.has(reviewKey) || stale.has(reviewKey);
     remove.disabled = !hasSaved || stale.has(reviewKey);
     element("prior-practice").hidden = !hasPrior;
     removePrior.disabled = !hasPrior || stale.has(priorReviewKey);
@@ -173,13 +175,22 @@ function reviewStorage() {
       try {
         const saved = checkedReviewRecord(item, raw);
         if (!saved) throw new Error("Invalid record");
-        show(saved);
+        if (saved.app_revision === item.app_revision) {
+          show(saved);
+        } else {
+          summary.textContent = `Historical review from app revision ${saved.app_revision}. You can delete it or complete this review to replace it.`;
+        }
       } catch {
         status.textContent = "Saved review could not be validated. You can explicitly replace or delete it.";
       }
     },
     setRecord(value) {
       record = value;
+      update();
+    },
+    disableSaving() {
+      savingDisabled = true;
+      record = null;
       update();
     },
   };
@@ -226,7 +237,7 @@ function wirePatchRun(item, invalidate) {
   const results = element("patch-case-results");
   let active = false;
   button.addEventListener("click", async () => {
-    if (active || button.disabled) return;
+    if (active || workbenchStale || button.disabled) return;
     active = true;
     button.setAttribute("aria-disabled", "true");
     results.replaceChildren();
@@ -234,8 +245,10 @@ function wirePatchRun(item, invalidate) {
     status.textContent = "Running the pinned candidate fixture…";
     try {
       const { response, data, code, needsReload } = await requestFixture(item.fixture.id, item.app_revision);
-      if (needsReload || (response.ok && !patchReplyMatches(item, data))) {
-        button.disabled = true;
+      if (workbenchStale) return;
+      if (needsReload) {
+        invalidateWorkbench();
+      } else if (response.ok && !patchReplyMatches(item, data)) {
         invalidate("Patch evidence changed. Reload this page to review the patch.");
       } else if (!response.ok) {
         status.textContent = code === "busy" ? "The verifier is busy. Try again in a moment."
@@ -252,11 +265,10 @@ function wirePatchRun(item, invalidate) {
         const [published, heldBack] = data.cases;
         status.textContent = `Published example ${published.outcome === "pass" ? "passed" : "failed"}. Held-back case ${heldBack.outcome === "pass" ? "passed" : "failed"}.`;
       } else {
-        button.disabled = true;
         invalidate("Patch evidence could not be verified. Reload this page to review the patch.");
       }
     } catch {
-      status.textContent = "Patch verification is unavailable. Try again.";
+      if (!workbenchStale) status.textContent = "Patch verification is unavailable. Try again.";
     } finally {
       active = false;
       button.removeAttribute("aria-disabled");
@@ -371,27 +383,39 @@ async function startPatchReview(challengeData) {
   if (!status || !steps) return;
   try {
     const storage = reviewStorage();
+    function disableReview(message) {
+      storage.disableSaving();
+      steps.hidden = true;
+      element("patch-source-section").hidden = true;
+      element("run-patch").disabled = true;
+      element("patch-case-table").hidden = true;
+      element("patch-case-results").replaceChildren();
+      element("patch-run-status").textContent = "";
+      status.textContent = message;
+      status.hidden = false;
+    }
+    onWorkbenchStale = disableReview;
     if (!challengeData) {
       status.textContent = "Pinned patch review is unavailable.";
       element("main").append(section);
       return;
     }
+    if (workbenchStale) {
+      disableReview(staleRevisionNotice);
+      return;
+    }
     const response = await fetch("/api/v1/patch-review", { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Review unavailable");
     const item = await response.json();
+    if (workbenchStale) return;
     if (!reviewMatches(item, challengeData)) throw new Error("Review evidence mismatch");
     wireWrittenReview(item, storage);
-    wirePatchRun(item, (message) => {
-      storage.setRecord(null);
-      steps.hidden = true;
-      element("patch-source-section").hidden = true;
-      status.textContent = message;
-      status.hidden = false;
-    });
+    wirePatchRun(item, disableReview);
     storage.restore(item);
     status.hidden = true;
     steps.hidden = false;
   } catch {
+    if (workbenchStale) return;
     steps.hidden = true;
     const source = element("patch-source-section");
     if (source) source.hidden = true;
