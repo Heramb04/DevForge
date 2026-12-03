@@ -219,6 +219,28 @@ function renderResult(result, fixtureId) {
   }
 }
 
+async function requestFixture(fixtureId, revision) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch("/api/v1/verify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-DevForge-App-Revision": revision,
+      },
+      body: JSON.stringify({ fixture_id: fixtureId }),
+      signal: controller.signal,
+    });
+    const data = await response.json();
+    const code = data.error?.code;
+    const needsReload = response.ok ? data.app_revision !== revision : revisionErrors.has(code);
+    return { response, data, code, needsReload };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 async function runFixture(event) {
   event.preventDefault();
   const button = element("run-fixture");
@@ -232,21 +254,8 @@ async function runFixture(event) {
   clearRun();
   setRunStatus(`Running ${fixtureNames[fixtureId]}…`);
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch("/api/v1/verify", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-DevForge-App-Revision": challenge.app_revision,
-      },
-      body: JSON.stringify({ fixture_id: fixtureId }),
-      signal: controller.signal,
-    });
-    const data = await response.json();
-    const code = data.error?.code;
-    const needsReload = response.ok ? data.app_revision !== challenge.app_revision : revisionErrors.has(code);
+    const { response, data, code, needsReload } = await requestFixture(fixtureId, challenge.app_revision);
     if (needsReload) {
       clearRun();
       select.disabled = true;
@@ -266,7 +275,6 @@ async function runFixture(event) {
       setRunStatus("Trusted fixture verification is unavailable. Try again.", "error");
     }
   } finally {
-    window.clearTimeout(timer);
     running = false;
     button.removeAttribute("aria-disabled");
   }
@@ -310,8 +318,10 @@ async function loadChallenge() {
     challenge = data;
     renderChallenge(challenge);
     status.hidden = true;
+    if (typeof startPatchReview === "function") void startPatchReview(data);
   } catch {
     status.textContent = "The pinned challenge is unavailable. Reload to try again.";
+    if (typeof startPatchReview === "function") void startPatchReview(null);
   }
 }
 

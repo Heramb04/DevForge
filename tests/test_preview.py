@@ -105,6 +105,12 @@ class PreviewTests(unittest.TestCase):
     def test_only_exact_routes_and_methods_are_served(self):
         for path, media_type in [
             ("/", "text/html"),
+            ("/workbench", "text/html"),
+            ("/theme.css", "text/css"),
+            ("/home.css", "text/css"),
+            ("/home.js", "text/javascript"),
+            ("/review.css", "text/css"),
+            ("/review.js", "text/javascript"),
             ("/workspace.css", "text/css"),
             ("/workspace.js", "text/javascript"),
         ]:
@@ -123,6 +129,23 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(preflight[1]["Allow"], "POST")
         self.assertIsNone(preflight[1]["Access-Control-Allow-Origin"])
         self.assert_error(self.request("POST", "/", REQUEST), 405, "method_not_allowed")
+        self.verifier.assert_not_called()
+
+    def test_home_workbench_and_read_only_review_routes(self):
+        self.assertIn(b'href="/workbench"', self.request("GET", "/")[2])
+        self.assertIn(b'id="prediction-form"', self.request("GET", "/workbench")[2])
+        status, headers, body = self.request("GET", preview.REVIEW_ROUTE)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["Content-Security-Policy"], preview.CSP)
+        self.assertEqual(json.loads(body)["app_revision"], REVISION)
+        self.assert_error(self.request("POST", preview.REVIEW_ROUTE), 405, "method_not_allowed")
+        for path in ("/verification/incomplete.py", "/verification/category-totals-v1.json",
+                     "/reviews/category-totals-review-v2.json"):
+            self.assert_error(self.request("GET", path), 404, "not_found")
+        with patch.object(self.server, "review", None):
+            self.assert_error(self.request("GET", preview.REVIEW_ROUTE), 503, "patch_review_unavailable")
+            self.assertEqual(self.request("GET", preview.CHALLENGE_ROUTE)[0], 200)
         self.verifier.assert_not_called()
 
     def test_host_and_origin_are_checked_before_execution(self):

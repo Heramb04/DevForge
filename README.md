@@ -53,11 +53,20 @@ macOS. From the repository root:
 ./scripts/preview start
 ```
 
-Open `http://127.0.0.1:3000/` on the machine running the server. Select the
-lines containing the assignment, choose a trusted fixture, and run it. The
-workbench shows expected and actual totals for the published example and the
-outcome of the held-back case. Fixture verification is unavailable in a
-checkout that lacks the verifier.
+Open `http://127.0.0.1:3000/` on the serving machine and select **Review the
+patch** to open `/workbench`. The homepage uses the verified original
+challenge. The written review adds a pinned candidate excerpt and public
+practice examples from `GET /api/v1/patch-review`. **Run this patch** runs
+the trusted incomplete fixture. The workbench also retains the original
+fixture selector and the published-case comparison.
+
+Review totals, citations, and prose are checked or compared in browser
+memory. **Save practice in this browser** saves only the checked totals,
+citation, criteria, and item, rubric, source, and app revisions to this
+browser profile. Use the separate delete controls for the saved review
+or prior practice. Shared Cloud Chrome uses its remote browser profile.
+
+Run the offline frontend unit checks with `node --test tests/test_review_ui.cjs`.
 
 To refresh the running app after checking out a new revision:
 

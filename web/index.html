@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F4EEDF">
+  <meta name="theme-color" content="#F7F2DD">
   <title>DevForge Workbench</title>
+  <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/review.css">
+  <script src="/review.js" defer></script>
   <script src="/workspace.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to challenge</a>
   <header class="masthead">
     <div class="frame masthead-inner">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">[·]</span> DevForge</div>
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">[·]</span> DevForge</a>
       <span class="masthead-label">Source workbench</span>
     </div>
   </header>
@@ -26,13 +29,13 @@
           <span id="challenge-id"></span><span class="label-divider" aria-hidden="true"></span>
           <span id="challenge-version"></span>
         </p>
-        <h1 id="challenge-question"></h1>
+        <h1>Review the patch</h1>
       </header>
 
       <div class="inspection">
         <section class="source" aria-labelledby="source-heading">
           <div class="section-head">
-            <h2 id="source-heading">Pinned source</h2>
+            <h2 id="source-heading">Original source</h2>
             <span class="section-note">Select a line range</span>
           </div>
           <div class="editor">
@@ -48,14 +51,110 @@
           </div>
         </section>
 
-        <section class="example" aria-labelledby="example-heading">
-          <div class="section-head">
-            <h2 id="example-heading">Published example</h2>
+        <section id="patch-source-section" aria-labelledby="patch-source-heading" hidden>
+          <div class="section-head"><h2 id="patch-source-heading">Candidate patch</h2><span class="section-note">Select a line to cite</span></div>
+          <div class="editor">
+            <div class="editor-toolbar"><code id="patch-source-path"></code></div>
+            <div id="patch-lines" role="group" aria-label="Candidate source lines"></div>
           </div>
-          <div id="example-entries" class="example-entries"></div>
-          <p id="example-explanation" class="example-explanation"></p>
+          <details class="patch-provenance">
+            <summary>Candidate provenance</summary>
+            <dl id="patch-provenance"></dl>
+          </details>
         </section>
       </div>
+
+      <section id="patch-review" data-review-ui="2" aria-labelledby="review-heading">
+        <h2 id="review-heading">Written patch review</h2>
+        <p id="review-load" role="status">Loading pinned review…</p>
+        <div id="review-steps" hidden>
+          <p>Review the records in order.</p>
+          <ol id="review-input" class="review-records"></ol>
+          <form id="prediction-form" novalidate>
+            <div class="review-grid">
+              <label>What will the patch return for bolts?<input id="review-returned" type="text" autocomplete="off"></label>
+              <label>What is the required bolts total?<input id="review-required" type="text" autocomplete="off"></label>
+            </div>
+            <label for="review-citation-picker">Candidate line to cite</label>
+            <select id="review-citation-picker"><option value="">Select a line</option></select>
+            <span id="review-citation" class="review-citation" aria-live="polite">No candidate line selected.</span>
+            <label>What is your release recommendation?
+              <textarea id="review-recommendation" rows="3" maxlength="360"></textarea>
+            </label>
+            <button id="check-prediction" class="run-button" type="submit">Check prediction</button>
+          </form>
+          <p id="prediction-status" class="review-status" role="status" aria-atomic="true"></p>
+          <div id="review-after-prediction" hidden>
+            <div id="review-comparison" class="review-grid" aria-label="Checked versions"></div>
+            <button id="review-hint-button" class="quiet-button" type="button" aria-expanded="false" aria-controls="review-hint">Show a hint</button>
+            <div id="review-hint" class="review-hint" hidden>
+              <p id="review-hint-text"></p>
+              <a href="#patch-line-12" id="review-hint-source">Inspect candidate lines 11–14</a>
+            </div>
+            <section class="review-step" aria-labelledby="patch-run-heading">
+              <h3 id="patch-run-heading">Fixture behavior</h3>
+              <button id="run-patch" class="run-button" type="button">Run this patch</button>
+              <p id="patch-run-status" class="review-status" role="status" aria-atomic="true"></p>
+              <table id="patch-case-table" class="case-table" hidden>
+                <caption class="visually-hidden">Candidate fixture results</caption>
+                <thead><tr><th scope="col">Case</th><th scope="col">Outcome</th><th scope="col">Actual</th><th scope="col">Expected</th></tr></thead>
+                <tbody id="patch-case-results"></tbody>
+              </table>
+            </section>
+            <section class="review-step" aria-labelledby="transfer-heading">
+              <h3 id="transfer-heading">Transfer the finding</h3>
+              <p>Predict the candidate and required <code>wire</code> totals for each input.</p>
+              <form id="transfer-form" novalidate>
+                <div class="review-grid">
+                  <fieldset>
+                    <legend>First input</legend>
+                    <ol id="transfer-input" class="review-records"></ol>
+                    <label>First input candidate total<input id="transfer-1" type="text" autocomplete="off"></label>
+                    <label>First input required total<input id="transfer-2" type="text" autocomplete="off"></label>
+                  </fieldset>
+                  <fieldset>
+                    <legend>Change only <code>seal</code> to <code>wire</code></legend>
+                    <ol id="transfer-changed" class="review-records"></ol>
+                    <label>Changed input candidate total<input id="transfer-3" type="text" autocomplete="off"></label>
+                    <label>Changed input required total<input id="transfer-4" type="text" autocomplete="off"></label>
+                  </fieldset>
+                </div>
+                <label>Explain the difference in one sentence.
+                  <textarea id="transfer-explanation" rows="3" maxlength="360"></textarea>
+                </label>
+                <button class="run-button" type="submit">Check transfer</button>
+              </form>
+              <p id="transfer-status" class="review-status" role="status" aria-atomic="true"></p>
+            </section>
+            <section class="review-step" aria-labelledby="reflection-heading">
+              <h3 id="reflection-heading">Compare your written reasoning</h3>
+              <ul id="reflection-rubric"></ul>
+              <p>Use these criteria to revise your recommendation and explanation in the fields above.</p>
+            </section>
+          </div>
+        </div>
+        <section class="review-step" aria-labelledby="review-storage-heading">
+          <h3 id="review-storage-heading">Saved practice</h3>
+          <p>Saving is optional. This browser keeps your checked totals, citation, criteria and exercise revisions until you replace, delete or clear them. Check your written recommendation, predictions and transfer to enable saving. Written answers and fixture results stay out of the record.</p>
+          <div class="review-actions">
+            <button id="save-review" type="button" class="quiet-button" disabled>Save practice in this browser</button>
+            <button id="delete-review" type="button" class="quiet-button" disabled>Delete saved review</button>
+          </div>
+          <p id="saved-review" class="review-status"></p>
+          <p id="review-storage-status" class="review-status" role="status" aria-atomic="true"></p>
+          <div id="prior-practice" hidden>
+            <p id="prior-practice-label">Prior practice in this browser</p>
+            <button id="delete-prior" type="button" class="quiet-button">Delete prior practice</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="example" aria-labelledby="example-heading">
+        <div class="section-head"><h2 id="example-heading">Published example</h2></div>
+        <div id="example-entries" class="example-entries"></div>
+        <p id="example-explanation" class="example-explanation"></p>
+        <p id="challenge-question"></p>
+      </section>
 
       <section class="verification" aria-labelledby="verification-heading">
         <div class="verification-head">
