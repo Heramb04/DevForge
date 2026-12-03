@@ -73,6 +73,24 @@ Both commands listen only on loopback by default.
 Verification requires the revision loaded by the tab. Reload an open tab
 after a revision change to run fixtures again.
 
+### Comprehension practice
+
+Open the practice section to predict the totals for the same cited source in
+a different example. Predictions and the rule choice are checked separately
+in the browser. You can check the exercise before running a fixture.
+
+Answers leave browser memory only when you choose **Save practice** or
+**Replace saved practice**. One origin-scoped browser record stores the
+versioned exercise and rubric IDs and hashes, app and source revisions,
+normalized answers and both judgments. It has no automatic expiration.
+**Delete saved practice** removes that record, even when the exercise is
+unavailable. If the browser record changes in another tab, reload the page
+before replacing or deleting it. Shared Cloud Chrome uses the remote browser
+profile.
+
+Run the offline browser-state unit tests with `node --test tests/test_practice_ui.cjs`
+(Node.js 18+).
+
 ### Owner access from Codex Cloud
 
 On a serving environment with SSH access, use an authenticated private

@@ -77,6 +77,7 @@ function showSource(citations) {
   for (const citation of citations) {
     const button = make("button", undefined, "source-range");
     button.type = "button";
+    button.id = `source-lines-${citation.start_line}-${citation.end_line}`;
     button.setAttribute("aria-controls", "citation-details");
     const lines = citation.excerpt.replace(/\n$/, "").split("\n");
     button.setAttribute("aria-label", `${rangeLabel(citation)}. ${lines.map((line) => line.trim()).join(". ")}`);
@@ -302,6 +303,7 @@ function renderChallenge(data) {
 
 async function loadChallenge() {
   const status = element("challenge-status");
+  let loadedChallenge = null;
   try {
     const response = await fetch("/api/v1/challenge", { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("Challenge request failed");
@@ -310,8 +312,324 @@ async function loadChallenge() {
     challenge = data;
     renderChallenge(challenge);
     status.hidden = true;
+    loadedChallenge = data;
   } catch {
     status.textContent = "The pinned challenge is unavailable. Reload to try again.";
+  }
+  await loadPractice(loadedChallenge);
+}
+
+const practiceStorageKey = "devforge.comprehension.practice.v1";
+const practiceRules = ["A", "B", "C"];
+const judgmentLabels = { met: "Met", not_met: "Not met", unassessed: "Unassessed" };
+const fullRevision = /^[0-9a-f]{40}$/;
+const sha256 = /^[0-9a-f]{64}$/;
+
+function isFullRevision(value) {
+  return typeof value === "string" && value.length === 40 && fullRevision.test(value);
+}
+
+function validatePractice(item, challengeData) {
+  const source = item?.source;
+  const cite = challengeData.citations.find(
+    (citation) => citation.start_line === 3 && citation.end_line === 4,
+  );
+  const rubric = item?.rubric;
+  if (item?.schema_version !== 1 || !isFullRevision(item.app_revision)
+      || item.app_revision !== challengeData.app_revision || item.challenge_id !== challengeData.challenge_id
+      || !isFullRevision(source?.commit) || !isFullRevision(challengeData.commit)
+      || source.commit !== challengeData.commit || !cite || source.path !== cite.path
+      || source.start_line !== cite.start_line || source.end_line !== cite.end_line || source.sha256 !== cite.sha256
+      || rubric?.exercise !== "category-order-transfer@1" || rubric.id !== "category-order-rubric@1"
+      || !sha256.test(item.item_sha256) || !sha256.test(item.rubric_sha256)
+      || !Array.isArray(item.records) || item.records.length !== 3
+      || !item.records.every((row) => Array.isArray(row) && row.length === 2
+        && typeof row[0] === "string" && Number.isSafeInteger(row[1]))
+      || !Array.isArray(item.questions) || item.questions.length !== 3
+      || !item.questions.every((question) => typeof question === "string" && question.trim())
+      || !Array.isArray(item.choices) || item.choices.length !== practiceRules.length
+      || !item.choices.every((choice, index) => Array.isArray(choice) && choice.length === 2
+        && choice[0] === practiceRules[index] && typeof choice[1] === "string" && choice[1].trim())
+      || !Array.isArray(rubric.criteria?.prediction) || rubric.criteria.prediction.length !== 3
+      || !rubric.criteria.prediction.every(Number.isSafeInteger)
+      || !practiceRules.includes(rubric.criteria.rule) || rubric.unsure !== "unassessed"
+      || typeof item.explanations?.prediction !== "string" || typeof item.explanations?.rule !== "string") {
+    throw new Error("Unexpected or stale practice item");
+  }
+}
+
+function practiceInteger(raw) {
+  const value = raw.trim().replace(/^−/, "-");
+  if (!/^[+-]?\d+$/.test(value)) return null;
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number || 0 : null;
+}
+
+function practiceJudgments(item, { prediction, rule }) {
+  const key = item.rubric.criteria;
+  const predictionMatches = prediction.every((value, index) => value === key.prediction[index]);
+  return {
+    prediction: prediction.includes(null) ? "unassessed" : predictionMatches ? "met" : "not_met",
+    rule: rule === null ? "unassessed" : rule === key.rule ? "met" : "not_met",
+  };
+}
+
+function practiceRecord(item, answers) {
+  return {
+    schema_version: 1,
+    exercise_id: item.rubric.exercise,
+    rubric_id: item.rubric.id,
+    item_sha256: item.item_sha256,
+    rubric_sha256: item.rubric_sha256,
+    app_revision: item.app_revision,
+    source_revision: item.source.commit,
+    prediction: answers.prediction,
+    rule: answers.rule,
+    judgments: practiceJudgments(item, answers),
+  };
+}
+
+function checkedSavedPractice(item, raw) {
+  if (raw.length > 4096) throw new Error("Unexpected saved practice length");
+  const saved = JSON.parse(raw);
+  if (!saved || !Array.isArray(saved.prediction) || saved.prediction.length !== 3
+      || !saved.prediction.every((value) => value === null || Number.isSafeInteger(value))
+      || (saved.rule !== null && !practiceRules.includes(saved.rule))
+      || !isFullRevision(saved.app_revision)) {
+    throw new Error("Invalid saved practice answers");
+  }
+
+  // A saved app revision may be older if the item, rubric and cited source are the same.
+  const recomputed = practiceRecord(item, saved);
+  recomputed.app_revision = saved.app_revision;
+  const { judgments } = recomputed;
+  if (Object.keys(saved).length !== Object.keys(recomputed).length
+      || Object.keys(recomputed).some((key) => !Object.hasOwn(saved, key))
+      || Object.keys(recomputed).some((key) => !["prediction", "judgments"].includes(key)
+        && saved[key] !== recomputed[key])
+      || !saved.judgments || Object.keys(saved.judgments).length !== 2
+      || saved.judgments.prediction !== judgments.prediction || saved.judgments.rule !== judgments.rule) {
+    throw new Error("Incompatible saved practice");
+  }
+  return recomputed;
+}
+
+function showPracticeAssessment(item, result, ruleResponse) {
+  const prediction = result.prediction.map((value) => value ?? "—").join(", ");
+  const feedback = (criterion, title, response, incomplete) => {
+    const judgment = result.judgments[criterion];
+    const card = make("div", undefined, "practice-feedback");
+    const outcome = make("span", judgmentLabels[judgment], `practice-judgment judgment-${judgment}`);
+    const heading = make("h3", title);
+    heading.append(outcome);
+    card.append(heading, make("p", response), make("p", judgment === "unassessed"
+      ? incomplete : item.explanations[criterion]));
+    return card;
+  };
+  element("practice-assessment").replaceChildren(
+    feedback("prediction", "Prediction", `Your totals were ${prediction}.`, "Enter three valid whole numbers to assess the prediction."),
+    feedback("rule", "Rule", ruleResponse, "Choose a rule to assess it."),
+    make("p", "You can check again for practice.", "practice-note"),
+  );
+}
+
+function renderPracticeFields(item) {
+  const prediction = element("practice-prediction");
+  const inputs = item.questions.map((question, index) => {
+    const label = make("label", question);
+    const input = make("input");
+    input.id = `practice-total-${index + 1}`;
+    input.type = "text";
+    input.spellcheck = false;
+    input.setAttribute("aria-describedby", "practice-integer-note");
+    label.htmlFor = input.id;
+    const field = make("div");
+    field.append(label, input);
+    prediction.append(field);
+    return input;
+  });
+  for (const [value, label] of [...item.choices, ["unsure", "Unsure"]]) {
+    const choice = make("label", undefined, "practice-choice");
+    const radio = make("input");
+    radio.name = "practice-rule";
+    radio.type = "radio";
+    radio.value = value;
+    choice.append(radio, make("span", value === "unsure" ? label : `${value}. ${label}`));
+    element("practice-choices").append(choice);
+  }
+  return inputs;
+}
+
+function wirePracticeStorage() {
+  const save = element("practice-save");
+  const remove = element("practice-delete");
+  const storageStatus = element("practice-storage-status");
+  let record = null;
+  let savedRaw;
+  let stale = false;
+
+  function updateActions() {
+    const hasSaved = typeof savedRaw === "string";
+    save.textContent = hasSaved ? "Replace saved practice" : "Save practice";
+    save.disabled = record === null || savedRaw === undefined || stale;
+    remove.disabled = !hasSaved || stale;
+  }
+
+  function readSaved() {
+    try {
+      savedRaw = localStorage.getItem(practiceStorageKey);
+      storageStatus.textContent = "";
+    } catch {
+      savedRaw = undefined;
+      storageStatus.textContent = "Browser storage is unavailable.";
+    }
+    updateActions();
+  }
+  readSaved();
+
+  function changeSaved(action, errorMessage) {
+    try {
+      const storage = localStorage;
+      if (storage.getItem(practiceStorageKey) !== savedRaw) {
+        stale = true;
+        storageStatus.textContent = "Saved practice changed in another tab. Reload before saving or deleting.";
+      } else {
+        action(storage);
+      }
+      updateActions();
+    } catch {
+      storageStatus.textContent = errorMessage;
+    }
+  }
+
+  save.addEventListener("click", () => {
+    if (save.disabled) return;
+    changeSaved((storage) => {
+      const replacement = savedRaw !== null;
+      const next = JSON.stringify(record);
+      storage.setItem(practiceStorageKey, next);
+      savedRaw = next;
+      storageStatus.textContent = replacement ? "Saved practice replaced." : "Practice saved to this browser.";
+    }, "Could not save practice to this browser.");
+  });
+  remove.addEventListener("click", () => {
+    if (remove.disabled) return;
+    changeSaved((storage) => {
+      storage.removeItem(practiceStorageKey);
+      savedRaw = null;
+      storageStatus.textContent = "Saved practice deleted.";
+    }, "Could not delete saved practice.");
+  });
+
+  return {
+    restore(item) {
+      if (stale) return null;
+      // The exercise fetch can finish after another tab changes the record.
+      readSaved();
+      if (typeof savedRaw !== "string") return null;
+      try {
+        const saved = checkedSavedPractice(item, savedRaw);
+        storageStatus.textContent = "Saved practice loaded from this browser.";
+        return saved;
+      } catch {
+        storageStatus.textContent = "Saved practice could not be validated. You can explicitly replace or delete it.";
+        return null;
+      }
+    },
+    setAssessment(assessment) {
+      record = assessment;
+      updateActions();
+    },
+  };
+}
+
+function wirePractice(item, inputs, storage) {
+  const form = element("practice-form");
+  const assessment = element("practice-assessment");
+  let checked = storage.restore(item);
+  if (checked !== null) {
+    inputs.forEach((input, index) => {
+      input.value = checked.prediction[index] === null ? "" : String(checked.prediction[index]);
+    });
+    if (checked.rule !== null) form.elements["practice-rule"].value = checked.rule;
+    showPracticeAssessment(item, checked, checked.rule === null ? "No rule selected." : `You chose rule ${checked.rule}.`);
+    storage.setAssessment(practiceRecord(item, checked));
+  }
+
+  form.addEventListener("input", () => {
+    if (checked === null) return;
+    checked = null;
+    assessment.textContent = "Answers changed. Check practice again.";
+    storage.setAssessment(null);
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const selected = form.elements["practice-rule"].value;
+    checked = practiceRecord(item, {
+      prediction: inputs.map((input) => practiceInteger(input.value)),
+      rule: practiceRules.includes(selected) ? selected : null,
+    });
+    const ruleResponse = selected === "unsure" ? "You chose Unsure."
+      : checked.rule === null ? "No rule selected." : `You chose rule ${checked.rule}.`;
+    showPracticeAssessment(item, checked, ruleResponse);
+    storage.setAssessment(checked);
+  });
+}
+
+const practiceControls = {
+  "practice-status": "p",
+  "practice-source": "button",
+  "practice-content": "div",
+  "practice-records": "ol",
+  "practice-form": "form",
+  "practice-prediction": "div",
+  "practice-choices": "div",
+  "practice-assessment": "div",
+  "practice-save": "button",
+  "practice-delete": "button",
+  "practice-storage-status": "p",
+};
+
+async function loadPractice(challengeData) {
+  const section = element("practice");
+  if (!section) return;
+  const status = element("practice-status");
+  const compatible = section.dataset.practiceUi === "1" && Object.entries(practiceControls).every(([id, tag]) => {
+    const control = element(id);
+    return control?.localName === tag && section.contains(control);
+  });
+  if (!compatible) {
+    if (status) status.textContent = "Reload this page to open comprehension practice.";
+    return;
+  }
+
+  try {
+    const storage = wirePracticeStorage();
+    if (!challengeData) {
+      status.textContent = "Comprehension practice is unavailable.";
+      element("main").append(section);
+      return;
+    }
+    const response = await fetch("/api/v1/comprehension", { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error("Practice unavailable");
+    const item = await response.json();
+    validatePractice(item, challengeData);
+    const source = element(`source-lines-${item.source.start_line}-${item.source.end_line}`);
+    const sourceLink = element("practice-source");
+    sourceLink.addEventListener("click", () => {
+      source.click();
+      source.focus();
+    });
+    for (const [category, amount] of item.records) {
+      const signed = amount < 0 ? `−${Math.abs(amount)}` : `+${amount}`;
+      element("practice-records").append(make("li", `${category} ${signed}`));
+    }
+    wirePractice(item, renderPracticeFields(item), storage);
+    sourceLink.hidden = false;
+    element("practice-content").hidden = false;
+    status.hidden = true;
+  } catch {
+    status.textContent = "Comprehension practice is unavailable. Reload to try again.";
   }
 }
 

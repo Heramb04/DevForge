@@ -3,7 +3,9 @@
 import hashlib
 from http.client import HTTPConnection
 import json
+from pathlib import Path
 import socket
+from tempfile import TemporaryDirectory
 import threading
 import time
 from types import SimpleNamespace
@@ -124,6 +126,76 @@ class PreviewTests(unittest.TestCase):
         self.assertIsNone(preflight[1]["Access-Control-Allow-Origin"])
         self.assert_error(self.request("POST", "/", REQUEST), 405, "method_not_allowed")
         self.verifier.assert_not_called()
+
+    def test_comprehension_binds_the_frozen_item_rubric_and_cited_source(self):
+        status, headers, body = self.request("GET", preview.COMPREHENSION_ROUTE)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(headers["Content-Security-Policy"], preview.CSP)
+        item = json.loads(body)
+        self.assertEqual(item["app_revision"], REVISION)
+        raw = preview.COMPREHENSION_ITEM.read_bytes()
+        rubric = json.dumps(item["rubric"], sort_keys=True, separators=(",", ":")).encode()
+        self.assertEqual(item["item_sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(item["rubric_sha256"], hashlib.sha256(rubric).hexdigest())
+        self.assertEqual(item["rubric_sha256"], "f5bb61576ed2735620e3c5b9fadd8d23861f14d4f8a8ee17b3ecf91ffdb602c8")
+        source = item["source"]
+        cited = devforge.read_manifest()["citations"][1]
+        self.assertEqual(source, {**cited, "commit": HISTORICAL_COMMIT})
+        ink = [amount for category, amount in item["records"] if category == "ink"]
+        self.assertEqual(item["rubric"]["criteria"], {"prediction": [ink[-1], ink[0], sum(ink)], "rule": "B"})
+        self.verifier.assert_not_called()
+
+    def test_comprehension_fails_closed_on_changed_item_rubric_or_cited_source(self):
+        challenge = self.server.challenge
+        self.assertIsNone(preview.comprehension_bytes(None))
+        wrong_source = json.loads(challenge)
+        wrong_source["commit"] = REVISION
+        self.assertIsNone(preview.comprehension_bytes(preview.json_bytes(wrong_source)))
+        with TemporaryDirectory() as directory:
+            item_path = Path(directory) / "item.json"
+            with patch.object(preview, "COMPREHENSION_ITEM", item_path):
+                self.assertIsNone(preview.comprehension_bytes(challenge))
+                item_path.write_bytes(b"{}")
+                self.assertIsNone(preview.comprehension_bytes(challenge))
+
+                frozen = json.loads(self.server.comprehension)
+                frozen["rubric"]["criteria"]["rule"] = "A"
+                changed = preview.json_bytes(frozen)
+                item_path.write_bytes(changed)
+                with patch.object(preview, "ITEM_SHA256", hashlib.sha256(changed).hexdigest()):
+                    self.assertIsNone(preview.comprehension_bytes(challenge))
+        self.verifier.assert_not_called()
+
+    def test_comprehension_requires_an_explicit_canonical_source_revision(self):
+        verified = json.loads(self.server.challenge)
+        for commit in (None, HISTORICAL_COMMIT.upper(), HISTORICAL_COMMIT[:-1], f"{HISTORICAL_COMMIT}\n"):
+            with self.subTest(commit=commit):
+                invalid = {**verified, "commit": commit}
+                self.assertIsNone(preview.comprehension_bytes(preview.json_bytes(invalid)))
+        del verified["commit"]
+        self.assertIsNone(preview.comprehension_bytes(preview.json_bytes(verified)))
+        self.verifier.assert_not_called()
+
+    def test_comprehension_is_read_only_and_unavailability_leaves_verification_available(self):
+        post = self.request("POST", preview.COMPREHENSION_ROUTE, b"{}", Origin=ORIGIN)
+        self.assert_error(post, 405, "method_not_allowed")
+        self.assertEqual(post[1]["Allow"], "GET")
+        self.assert_error(
+            self.request("GET", preview.COMPREHENSION_ROUTE, Host="other.invalid"),
+            403, "rejected_host",
+        )
+        self.assert_error(
+            self.request("GET", "/comprehension/category-order-transfer-v1.json"), 404, "not_found",
+        )
+        with patch.object(self.server, "comprehension", None):
+            self.assert_error(
+                self.request("GET", preview.COMPREHENSION_ROUTE), 503, "comprehension_unavailable",
+            )
+            self.assertEqual(self.request("GET", preview.CHALLENGE_ROUTE)[0], 200)
+            self.verifier.assert_not_called()
+            self.assertEqual(self.verify()[0], 200)
+        self.verifier.assert_called_once_with("baseline")
 
     def test_host_and_origin_are_checked_before_execution(self):
         self.assert_error(self.request("GET", "/", Host="localhost:3000"), 403, "rejected_host")

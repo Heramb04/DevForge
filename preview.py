@@ -33,14 +33,21 @@ except ModuleNotFoundError as error:
 
 FIXTURE_IDS = ("baseline", "incomplete", "reference")
 CHALLENGE_ROUTE = "/api/v1/challenge"
+COMPREHENSION_ROUTE = "/api/v1/comprehension"
 VERIFY_ROUTE = "/api/v1/verify"
 REVISION_HEADER = "X-DevForge-App-Revision"
+COMPREHENSION_ITEM = devforge.ROOT / "comprehension" / "category-order-transfer-v1.json"
+ITEM_SHA256 = "121636eacbc8ef8ddb4d28f6efd8fe6487aafe0d14e60c03e4b29cb42d9255d4"
+RUBRIC_SHA256 = "f5bb61576ed2735620e3c5b9fadd8d23861f14d4f8a8ee17b3ecf91ffdb602c8"
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/workspace.css": ("workspace.css", "text/css; charset=utf-8"),
     "/workspace.js": ("workspace.js", "text/javascript; charset=utf-8"),
 }
-ROUTES = {**dict.fromkeys(ASSETS, "GET"), CHALLENGE_ROUTE: "GET", VERIFY_ROUTE: "POST"}
+ROUTES = {
+    **dict.fromkeys(ASSETS, "GET"), CHALLENGE_ROUTE: "GET",
+    COMPREHENSION_ROUTE: "GET", VERIFY_ROUTE: "POST",
+}
 HEADER_LIMIT = 16 * 1024
 BODY_LIMIT = 256
 READ_SECONDS = 2
@@ -70,6 +77,44 @@ def challenge_bytes(revision):
     ]
     return json_bytes({
         **manifest, "citations": citations, "fixture_ids": FIXTURE_IDS, "app_revision": revision,
+    })
+
+
+def comprehension_bytes(challenge):
+    if challenge is None:
+        return None
+    try:
+        with COMPREHENSION_ITEM.open("rb") as item_file:
+            raw = item_file.read(8193)
+        if len(raw) > 8192 or hashlib.sha256(raw).hexdigest() != ITEM_SHA256:
+            return None
+        item = json.loads(raw.decode("utf-8"), object_pairs_hook=devforge.unique_fields)
+        rubric = json.dumps(
+            item["rubric"], sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")
+    except (OSError, ValueError, KeyError, TypeError, RecursionError, devforge.ChallengeError):
+        return None
+
+    verified = json.loads(challenge)
+    source_revision = verified.get("commit")
+    if (
+        hashlib.sha256(rubric).hexdigest() != RUBRIC_SHA256
+        or type(item.get("schema_version")) is not int
+        or item.get("schema_version") != 1
+        or item.get("challenge_id") != verified["challenge_id"]
+        or not isinstance(source_revision, str)
+        or not re.fullmatch(r"[0-9a-f]{40}", source_revision)
+    ):
+        return None
+    cited_sources = [
+        {**{key: value for key, value in citation.items() if key != "excerpt"}, "commit": source_revision}
+        for citation in verified["citations"]
+    ]
+    if item.get("source") not in cited_sources:
+        return None
+    return json_bytes({
+        **item, "app_revision": verified["app_revision"],
+        "item_sha256": ITEM_SHA256, "rubric_sha256": RUBRIC_SHA256,
     })
 
 
@@ -140,6 +185,7 @@ class PreviewServer(ThreadingHTTPServer):
         self.authority = listener_authority(address[0], origin, authenticated_platform_forwarding)
         self.revision = revision
         self.challenge = challenge_bytes(revision)
+        self.comprehension = comprehension_bytes(self.challenge)
         self.assets = {
             route: (content_type, (devforge.ROOT / "web" / name).read_bytes())
             for route, (name, content_type) in ASSETS.items()
@@ -237,6 +283,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if self.route in self.server.assets:
             content_type, body = self.server.assets[self.route]
             self.respond(200, content_type, body)
+        elif self.route == COMPREHENSION_ROUTE:
+            if self.server.comprehension is None:
+                self.reject(503, "comprehension_unavailable")
+            else:
+                self.respond(200, "application/json; charset=utf-8", self.server.comprehension)
         elif self.server.challenge is None:
             self.reject(503, "challenge_unavailable")
         else:
