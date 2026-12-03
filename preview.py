@@ -22,6 +22,7 @@ import time
 from urllib.parse import urlsplit
 
 import devforge
+import patch_review
 
 try:
     from fixture_verifier import verify_fixture
@@ -34,13 +35,20 @@ except ModuleNotFoundError as error:
 FIXTURE_IDS = ("baseline", "incomplete", "reference")
 CHALLENGE_ROUTE = "/api/v1/challenge"
 VERIFY_ROUTE = "/api/v1/verify"
+REVIEW_ROUTE = "/api/v1/patch-review"
 REVISION_HEADER = "X-DevForge-App-Revision"
 ASSETS = {
-    "/": ("index.html", "text/html; charset=utf-8"),
+    "/": ("home.html", "text/html; charset=utf-8"),
+    "/workbench": ("index.html", "text/html; charset=utf-8"),
+    "/theme.css": ("theme.css", "text/css; charset=utf-8"),
+    "/home.css": ("home.css", "text/css; charset=utf-8"),
+    "/home.js": ("home.js", "text/javascript; charset=utf-8"),
+    "/review.css": ("review.css", "text/css; charset=utf-8"),
+    "/review.js": ("review.js", "text/javascript; charset=utf-8"),
     "/workspace.css": ("workspace.css", "text/css; charset=utf-8"),
     "/workspace.js": ("workspace.js", "text/javascript; charset=utf-8"),
 }
-ROUTES = {**dict.fromkeys(ASSETS, "GET"), CHALLENGE_ROUTE: "GET", VERIFY_ROUTE: "POST"}
+ROUTES = {**dict.fromkeys(ASSETS, "GET"), CHALLENGE_ROUTE: "GET", REVIEW_ROUTE: "GET", VERIFY_ROUTE: "POST"}
 HEADER_LIMIT = 16 * 1024
 BODY_LIMIT = 256
 READ_SECONDS = 2
@@ -140,6 +148,8 @@ class PreviewServer(ThreadingHTTPServer):
         self.authority = listener_authority(address[0], origin, authenticated_platform_forwarding)
         self.revision = revision
         self.challenge = challenge_bytes(revision)
+        review = patch_review.load_review(json.loads(self.challenge) if self.challenge is not None else None)
+        self.review = json_bytes(review) if review is not None else None
         self.assets = {
             route: (content_type, (devforge.ROOT / "web" / name).read_bytes())
             for route, (name, content_type) in ASSETS.items()
@@ -237,6 +247,11 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if self.route in self.server.assets:
             content_type, body = self.server.assets[self.route]
             self.respond(200, content_type, body)
+        elif self.route == REVIEW_ROUTE:
+            if self.server.review is None:
+                self.reject(503, "patch_review_unavailable")
+            else:
+                self.respond(200, "application/json; charset=utf-8", self.server.review)
         elif self.server.challenge is None:
             self.reject(503, "challenge_unavailable")
         else:

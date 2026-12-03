@@ -1,0 +1,14 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f2dd;
+  --paper-light: #fffae9;
+  --ink: #203b32;
+  --copper: #492b36;
+  --saffron: #dbeb72;
+  --quiet: #49594d;
+  --rule: #bbb49b;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font: 100% / 1.5 var(--sans);
+}

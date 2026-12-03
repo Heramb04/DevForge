@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F7F2DD">
+  <title>DevForge</title>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/home.css">
+  <script src="/home.js" defer></script>
+</head>
+<body>
+  <header class="masthead"><a href="/" class="brand"><span aria-hidden="true">[·]</span> DevForge</a></header>
+  <main class="front">
+    <section aria-labelledby="headline">
+      <h1 id="headline">AI wrote the patch. Can you tell if it’s ready to <em>ship?</em></h1>
+      <p class="lead">Review a maintainer-authored Python patch, cite the line behind your prediction, and check it against real fixture results.</p>
+      <a class="cta" href="/workbench">Review the patch <span aria-hidden="true">→</span></a>
+    </section>
+    <figure class="evidence" tabindex="0" aria-labelledby="figure-title">
+      <figcaption id="figure-title">Published example</figcaption>
+      <p id="home-status" role="status">Loading pinned evidence…</p>
+      <div id="home-planes" class="planes" hidden>
+        <div class="plane"><span>Input</span><code id="home-input"></code></div>
+        <div class="plane"><span>Original · line 4</span><code id="home-source"></code></div>
+        <div class="plane expected"><span>Expected</span><code id="home-expected"></code></div>
+      </div>
+      <noscript><p>Evidence is available in the workbench with JavaScript enabled.</p></noscript>
+    </figure>
+  </main>
+</body>
+</html>

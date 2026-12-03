@@ -4,6 +4,7 @@ const element = (id) => document.getElementById(id);
 const fixtureNames = { baseline: "Baseline", incomplete: "Incomplete", reference: "Reference" };
 const caseNames = { published: "Published example", "repeated-pair": "Held-back case" };
 const outcomeIcons = { pass: "✓", fail: "×", timeout: "◷", error: "!" };
+const staleRevisionNotice = "The workbench revision changed. Reload this page to continue.";
 const revisionErrors = new Set(["app_revision_required", "invalid_app_revision", "stale_app_revision"]);
 const messages = {
   busy: "A fixture is already running. Try again in a moment.",
@@ -14,6 +15,8 @@ const messages = {
 let challenge;
 let selectionVersion = 0;
 let running = false;
+let workbenchStale = false;
+let onWorkbenchStale = null;
 
 function make(tag, text, className) {
   const node = document.createElement(tag);
@@ -219,10 +222,42 @@ function renderResult(result, fixtureId) {
   }
 }
 
+async function requestFixture(fixtureId, revision) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch("/api/v1/verify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-DevForge-App-Revision": revision,
+      },
+      body: JSON.stringify({ fixture_id: fixtureId }),
+      signal: controller.signal,
+    });
+    const data = await response.json();
+    const code = data.error?.code;
+    const needsReload = response.ok ? data.app_revision !== revision : revisionErrors.has(code);
+    return { response, data, code, needsReload };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function invalidateWorkbench() {
+  if (workbenchStale) return;
+  workbenchStale = true;
+  clearRun();
+  element("fixture").disabled = true;
+  element("run-fixture").disabled = true;
+  setRunStatus(staleRevisionNotice, "error");
+  onWorkbenchStale?.(staleRevisionNotice);
+}
+
 async function runFixture(event) {
   event.preventDefault();
   const button = element("run-fixture");
-  if (running || button.disabled) return;
+  if (running || workbenchStale || button.disabled) return;
 
   running = true;
   const version = selectionVersion;
@@ -232,41 +267,24 @@ async function runFixture(event) {
   clearRun();
   setRunStatus(`Running ${fixtureNames[fixtureId]}…`);
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch("/api/v1/verify", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-DevForge-App-Revision": challenge.app_revision,
-      },
-      body: JSON.stringify({ fixture_id: fixtureId }),
-      signal: controller.signal,
-    });
-    const data = await response.json();
-    const code = data.error?.code;
-    const needsReload = response.ok ? data.app_revision !== challenge.app_revision : revisionErrors.has(code);
+    const { response, data, code, needsReload } = await requestFixture(fixtureId, challenge.app_revision);
     if (needsReload) {
-      clearRun();
-      select.disabled = true;
-      button.disabled = true;
-      setRunStatus("The workbench revision changed. Reload this page to run fixtures.", "error");
+      invalidateWorkbench();
       return;
     }
-    if (version !== selectionVersion) return;
+    if (workbenchStale || version !== selectionVersion) return;
     if (!response.ok) {
       setRunStatus(messages[code] || "The fixture request failed. Try again.", "error");
       return;
     }
     renderResult(data, fixtureId);
   } catch {
-    if (version === selectionVersion) {
+    if (!workbenchStale && version === selectionVersion) {
       clearRun();
       setRunStatus("Trusted fixture verification is unavailable. Try again.", "error");
     }
   } finally {
-    window.clearTimeout(timer);
     running = false;
     button.removeAttribute("aria-disabled");
   }
@@ -310,8 +328,10 @@ async function loadChallenge() {
     challenge = data;
     renderChallenge(challenge);
     status.hidden = true;
+    if (typeof startPatchReview === "function") void startPatchReview(data);
   } catch {
     status.textContent = "The pinned challenge is unavailable. Reload to try again.";
+    if (typeof startPatchReview === "function") void startPatchReview(null);
   }
 }
 

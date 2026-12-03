@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "item_id": "category-patch-review@2",
+  "challenge_id": "category-totals-v1",
+  "prediction_input": [["bolts", 4], ["tape", 1], ["bolts", 4]],
+  "transfer_input": [["wire", 6], ["seal", 6], ["wire", -2]],
+  "transfer_change": {"index": 1, "category": "wire"},
+  "hint": "On the second bolts +4, trace pair through line 12. Will the addition on line 14 run?",
+  "rubric": {
+    "id": "category-patch-review-rubric@2",
+    "prediction": [4, 8],
+    "citation_line": 12,
+    "transfer": [4, 4, 4, 10],
+    "reflection": [
+      "Identify the pair used as the key.",
+      "Explain why two valid transactions can share that pair.",
+      "Connect that observation to your release recommendation."
+    ]
+  }
+}
