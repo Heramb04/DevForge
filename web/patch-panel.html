@@ -1,0 +1,129 @@
+<section id="patch-review" data-review-ui="2" aria-labelledby="review-heading">
+  <header class="patch-panel-header">
+    <h2 id="review-heading">Patch review</h2>
+    <ol class="patch-progress" aria-label="Review progress">
+      <li id="review-stage-predict" aria-current="step">Predict and cite</li>
+      <li id="review-stage-revise">Inspect and revise</li>
+      <li id="review-stage-run">Run the patch</li>
+      <li id="review-stage-transfer">Transfer and reflect</li>
+    </ol>
+  </header>
+  <p id="review-load" class="review-status" role="status" aria-atomic="true">Loading pinned review…</p>
+
+  <div id="review-steps" hidden>
+    <div class="patch-review-grid">
+      <div class="patch-source-panes">
+        <section aria-labelledby="source-heading">
+          <h3 id="source-heading">Original source</h3>
+          <div class="patch-editor">
+            <div class="patch-file"><code id="source-path"></code></div>
+            <div id="source-listing" role="group" aria-label="Cited original source line ranges"></div>
+            <dl id="citation-details" class="patch-citation">
+              <div><dt>Citation</dt><dd id="citation-range"></dd></div>
+              <div><dt>SHA-256</dt><dd><code id="citation-sha"></code></dd></div>
+            </dl>
+          </div>
+        </section>
+        <section id="patch-source-section" aria-labelledby="patch-source-heading" hidden>
+          <h3 id="patch-source-heading">Candidate patch</h3>
+          <div class="patch-editor">
+            <div class="patch-file"><code id="patch-source-path"></code></div>
+            <div id="patch-lines" role="group" aria-label="Candidate source lines"></div>
+          </div>
+          <details class="patch-provenance">
+            <summary>Candidate provenance</summary>
+            <dl id="patch-provenance"></dl>
+          </details>
+        </section>
+      </div>
+
+      <section class="patch-prediction" aria-labelledby="prediction-heading">
+        <h3 id="prediction-heading">Predict the outcome</h3>
+        <p>Read these records in order. Cite a candidate line to support your recommendation.</p>
+        <ol id="review-input" class="review-records"></ol>
+        <form id="prediction-form" autocomplete="off" novalidate>
+          <div class="review-grid">
+            <label>What will the patch return for bolts?<input id="review-returned" type="text" autocomplete="off"></label>
+            <label>What is the required bolts total?<input id="review-required" type="text" autocomplete="off"></label>
+          </div>
+          <div class="patch-fields">
+            <label for="review-citation-picker">Candidate line to cite</label>
+            <select id="review-citation-picker" aria-describedby="review-citation"><option value="">Select a line</option></select>
+            <span id="review-citation" class="review-citation" aria-live="polite">No candidate line selected.</span>
+            <label for="review-recommendation">What is your release recommendation?</label>
+            <textarea id="review-recommendation" rows="4" maxlength="360" spellcheck="false" autocomplete="off"></textarea>
+          </div>
+          <button id="check-prediction" class="run-button" type="submit">Check prediction</button>
+        </form>
+        <p id="prediction-status" class="review-status" role="status" aria-atomic="true"></p>
+        <div id="review-revision" class="patch-revision" hidden>
+          <button id="review-hint-button" class="quiet-button" type="button" aria-expanded="false" aria-controls="review-hint">Show a hint</button>
+          <div id="review-hint" class="review-hint" hidden>
+            <p id="review-hint-text"></p>
+            <a href="#patch-line-12" id="review-hint-source">Inspect candidate lines 11–14</a>
+          </div>
+          <div id="review-comparison" class="review-grid" aria-label="Checked versions"></div>
+        </div>
+      </section>
+    </div>
+
+    <div id="review-after-prediction" hidden>
+      <section class="review-step" aria-labelledby="patch-run-heading">
+        <h3 id="patch-run-heading">Run the candidate fixture</h3>
+        <p id="transfer-gate" class="review-status">Complete a patch run to unlock transfer and saving.</p>
+        <button id="run-patch" class="run-button" type="button">Run this patch</button>
+        <p id="patch-run-status" class="review-status" role="status" aria-atomic="true"></p>
+        <table id="patch-case-table" class="case-table" hidden>
+          <caption class="visually-hidden">Candidate fixture results</caption>
+          <thead><tr><th scope="col">Case</th><th scope="col">Outcome</th><th scope="col">Actual</th><th scope="col">Expected</th></tr></thead>
+          <tbody id="patch-case-results"></tbody>
+        </table>
+      </section>
+
+      <section id="review-transfer" class="review-step" aria-labelledby="transfer-heading" hidden>
+        <h3 id="transfer-heading">Transfer the finding</h3>
+        <p>Predict the candidate and required <code>wire</code> totals for each input.</p>
+        <form id="transfer-form" autocomplete="off" novalidate>
+          <div class="review-grid">
+            <fieldset>
+              <legend>First input</legend>
+              <ol id="transfer-input" class="review-records"></ol>
+              <label>First input candidate total<input id="transfer-1" type="text" autocomplete="off"></label>
+              <label>First input required total<input id="transfer-2" type="text" autocomplete="off"></label>
+            </fieldset>
+            <fieldset>
+              <legend>Change only <code>seal</code> to <code>wire</code></legend>
+              <ol id="transfer-changed" class="review-records"></ol>
+              <label>Changed input candidate total<input id="transfer-3" type="text" autocomplete="off"></label>
+              <label>Changed input required total<input id="transfer-4" type="text" autocomplete="off"></label>
+            </fieldset>
+          </div>
+          <label for="transfer-explanation">Explain the difference in one sentence.</label>
+          <textarea id="transfer-explanation" rows="3" maxlength="360" spellcheck="false" autocomplete="off"></textarea>
+          <button class="run-button" type="submit">Check transfer</button>
+        </form>
+        <p id="transfer-status" class="review-status" role="status" aria-atomic="true"></p>
+        <details class="patch-reflection">
+          <summary>Assess your written reasoning</summary>
+          <p>Use these criteria to revise your recommendation and explanation in the fields above.</p>
+          <ul id="reflection-rubric"></ul>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <section class="review-step patch-storage" aria-labelledby="review-storage-heading">
+    <h3 id="review-storage-heading">Saved practice</h3>
+    <p>Save checked totals, citation, criteria and exercise revisions in this browser. To enable saving, check a written recommendation and complete the patch run and transfer. Saving excludes written answers and run results.</p>
+    <div class="review-actions">
+      <button id="save-review" type="button" class="quiet-button" disabled>Save practice in this browser</button>
+      <button id="delete-review" type="button" class="quiet-button" disabled>Delete saved review</button>
+    </div>
+    <p id="saved-review" class="review-status"></p>
+    <p id="review-storage-status" class="review-status" role="status" aria-atomic="true"></p>
+    <div id="prior-practice" hidden>
+      <p id="prior-practice-label">Prior practice in this browser</p>
+      <button id="delete-prior" type="button" class="quiet-button">Delete prior practice</button>
+    </div>
+  </section>
+</section>

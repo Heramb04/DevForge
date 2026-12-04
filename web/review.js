@@ -2,6 +2,7 @@
 
 const reviewKey = "devforge.patch-review.practice.v2";
 const priorReviewKey = "devforge.comprehension.practice.v1";
+const startedReviewPanels = new WeakSet();
 const reviewSha = (value, length) => typeof value === "string" && value.length === length && /^[0-9a-f]+$/.test(value);
 
 function reviewInteger(raw) {
@@ -230,6 +231,14 @@ function fillReviewRecords(id, records) {
     make("li", `${category} ${amount < 0 ? "−" : "+"}${Math.abs(amount)}`)));
 }
 
+function setReviewStage(stage) {
+  for (const name of ["predict", "revise", "run", "transfer"]) {
+    const step = element(`review-stage-${name}`);
+    if (name === stage) step?.setAttribute("aria-current", "step");
+    else step?.removeAttribute("aria-current");
+  }
+}
+
 function wirePatchRun(item, invalidate, setCompleted) {
   const button = element("run-patch");
   const status = element("patch-run-status");
@@ -240,6 +249,7 @@ function wirePatchRun(item, invalidate, setCompleted) {
     if (active || workbenchStale || button.disabled) return;
     active = true;
     setCompleted(false);
+    setReviewStage("run");
     button.setAttribute("aria-disabled", "true");
     results.replaceChildren();
     table.hidden = true;
@@ -266,6 +276,7 @@ function wirePatchRun(item, invalidate, setCompleted) {
         const [published, heldBack] = data.cases;
         status.textContent = `Published example ${published.outcome === "pass" ? "passed" : "failed"}. Held-back case ${heldBack.outcome === "pass" ? "passed" : "failed"}.`;
         setCompleted(true);
+        setReviewStage("transfer");
       } else {
         invalidate("Patch evidence could not be verified. Reload this page to review the patch.");
       }
@@ -304,6 +315,7 @@ function wireWrittenReview(item, storage) {
   function changed() {
     if (!current) return;
     predictionEdited = true;
+    setReviewStage("revise");
     element("prediction-status").textContent = "Review edited. Check your revision to update the comparison.";
     updateSave();
   }
@@ -341,7 +353,8 @@ function wireWrittenReview(item, storage) {
     current = { prediction, citation, prose, written: prose.length > 0 };
     initial ??= current;
     predictionEdited = false;
-    const comparison = [["Initial review", initial], ["Current checked review", current]];
+    const comparison = [["Initial prediction", initial]];
+    if (current !== initial) comparison.push(["Revised prediction", current]);
     element("review-comparison").replaceChildren(...comparison.map(([title, answer]) => {
       const box = make("section");
       box.append(make("h3", title),
@@ -351,9 +364,14 @@ function wireWrittenReview(item, storage) {
     }));
     const numbers = sameNumbers(prediction, item.rubric.prediction) ? "meet the key" : "need revision";
     const evidence = selected === item.rubric.citation_line ? "identifies the guard" : "does not identify the guard";
-    element("prediction-status").textContent = `Prediction totals ${numbers}. The cited line ${evidence}. Revise or keep this review before running the patch.`;
+    const next = current === initial ? "Inspect the hint or run the patch when ready."
+      : "Run the patch or continue to transfer if you already have a verdict.";
+    element("prediction-status").textContent = `Prediction totals ${numbers}. The cited line ${evidence}. ${next}`;
     element("check-prediction").textContent = "Check revision";
+    const revision = element("review-revision");
+    if (revision) revision.hidden = false;
     element("review-after-prediction").hidden = false;
+    setReviewStage(verificationCompleted ? "transfer" : current === initial ? "revise" : "run");
     updateSave();
   });
 
@@ -388,10 +406,11 @@ function wireWrittenReview(item, storage) {
 
 async function startPatchReview(challengeData) {
   const section = element("patch-review");
-  if (section?.dataset.reviewUi !== "2") return;
+  if (section?.dataset.reviewUi !== "2" || startedReviewPanels.has(section)) return;
   const status = element("review-load");
   const steps = element("review-steps");
   if (!status || !steps) return;
+  startedReviewPanels.add(section);
   try {
     const storage = reviewStorage();
     function disableReview(message) {
@@ -402,13 +421,15 @@ async function startPatchReview(challengeData) {
       element("patch-case-table").hidden = true;
       element("patch-case-results").replaceChildren();
       element("patch-run-status").textContent = "";
+      setReviewStage(null);
       status.textContent = message;
       status.hidden = false;
     }
     onWorkbenchStale = disableReview;
     if (!challengeData) {
-      status.textContent = "Pinned patch review is unavailable.";
-      element("main").append(section);
+      disableReview("Pinned patch review is unavailable.");
+      // Older workbenches hide #workspace when the challenge cannot load.
+      if (!section.closest("#review")) element("main").append(section);
       return;
     }
     if (workbenchStale) {
@@ -435,6 +456,7 @@ async function startPatchReview(challengeData) {
     steps.hidden = true;
     const source = element("patch-source-section");
     if (source) source.hidden = true;
+    setReviewStage(null);
     status.textContent = "Pinned patch review is unavailable. Reload to try again.";
     status.hidden = false;
   }
