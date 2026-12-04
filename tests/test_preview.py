@@ -3,7 +3,10 @@
 import hashlib
 from http.client import HTTPConnection
 import json
+from pathlib import Path
+import shutil
 import socket
+import tempfile
 import threading
 import time
 from types import SimpleNamespace
@@ -12,6 +15,7 @@ from unittest.mock import Mock, patch
 
 import devforge
 import preview
+import workbench_page
 
 
 REVISION = "1" * 40
@@ -20,6 +24,14 @@ ORIGIN = "http://127.0.0.1:3000"
 AUTHORITY = "127.0.0.1:3000"
 JSON_TYPE = "application/json"
 REQUEST = b'{"fixture_id":"baseline"}'
+TEST_MARKETING = b'<!doctype html><a href="/workbench#review">Open Patch Review</a>'
+TEST_PANEL = b'''<section id="patch-review" data-review-ui="2">
+  <form id="prediction-form" autocomplete="off">
+    <label>Number <input id="test-number" autocomplete="off"></label>
+    <label>Draft <textarea id="test-draft" autocomplete="off"></textarea></label>
+    <label>Citation <select id="test-citation"><option>Choose a line</option><option>12</option></select></label>
+  </form>
+</section>'''
 
 
 def fixture_result(fixture_id, outcome="fail"):
@@ -49,7 +61,21 @@ def fixture_result(fixture_id, outcome="fail"):
 class PreviewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = preview.PreviewServer(("127.0.0.1", 0), ORIGIN, REVISION)
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        cls.web = Path(directory.name) / "web"
+        shutil.copytree(preview.WEB_ROOT, cls.web)
+        # Exercise the real server and assembler with fixed test-owned bytes.
+        for name, contents in {
+            "marketing.html": TEST_MARKETING,
+            "marketing.css": b"/* Test marketing styles. */",
+            "marketing.js": b'"use strict";\n',
+            "patch-panel.html": TEST_PANEL,
+            "patch-panel.css": b"/* Test panel styles. */",
+        }.items():
+            (cls.web / name).write_bytes(contents)
+        with patch.object(preview, "WEB_ROOT", cls.web):
+            cls.server = preview.PreviewServer(("127.0.0.1", 0), ORIGIN, REVISION)
         cls.worker = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01})
         cls.worker.start()
         cls.addClassCleanup(cls.worker.join)
@@ -106,6 +132,12 @@ class PreviewTests(unittest.TestCase):
         for path, media_type in [
             ("/", "text/html"),
             ("/workbench", "text/html"),
+            ("/app-shell.css", "text/css"),
+            ("/app-nav.js", "text/javascript"),
+            ("/product-tokens.css", "text/css"),
+            ("/marketing.css", "text/css"),
+            ("/marketing.js", "text/javascript"),
+            ("/patch-panel.css", "text/css"),
             ("/theme.css", "text/css"),
             ("/home.css", "text/css"),
             ("/home.js", "text/javascript"),
@@ -120,7 +152,8 @@ class PreviewTests(unittest.TestCase):
                 self.assertTrue(headers["Content-Type"].startswith(media_type))
                 self.assertEqual(headers["Content-Security-Policy"], preview.CSP)
                 self.assertTrue(body)
-        for path in ("/fixtures/category_totals.py", "/?x=1", "//", "/%2e", "/favicon.ico"):
+        for path in ("/fixtures/category_totals.py", "/?x=1", "//", "/%2e", "/favicon.ico",
+                     "/app-shell.html", "/patch-panel.html", "/marketing.html", "/workbench/"):
             with self.subTest(path=path):
                 self.assert_error(self.request("GET", path), 404, "not_found")
         self.assert_error(self.request("PUT", preview.VERIFY_ROUTE), 405, "method_not_allowed")
@@ -132,8 +165,13 @@ class PreviewTests(unittest.TestCase):
         self.verifier.assert_not_called()
 
     def test_home_workbench_and_read_only_review_routes(self):
-        self.assertIn(b'href="/workbench"', self.request("GET", "/")[2])
-        self.assertIn(b'id="prediction-form"', self.request("GET", "/workbench")[2])
+        self.assertEqual(self.request("GET", "/")[2], TEST_MARKETING)
+        page = self.request("GET", "/workbench")[2]
+        self.assertEqual(page, workbench_page.load_workbench_page(self.web))
+        self.assertEqual(page.count(TEST_PANEL), 1)
+        self.assertNotIn(workbench_page.PATCH_SLOT, page)
+        self.assertLess(page.index(b'id="review"'), page.index(TEST_PANEL))
+        self.assertLess(page.index(TEST_PANEL), page.index(b'id="evidence"'))
         status, headers, body = self.request("GET", preview.REVIEW_ROUTE)
         self.assertEqual(status, 200)
         self.assertEqual(headers["Cache-Control"], "no-store")
@@ -341,6 +379,60 @@ class ListenerValidationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "explicit HTTPS origin"):
                 preview.manage(arguments)
             state.assert_not_called()
+
+    def test_restart_with_missing_page_assets_leaves_the_listener_running(self):
+        arguments = SimpleNamespace(
+            action="restart", port=3000, bind="127.0.0.1", origin=None,
+            authenticated_platform_forwarding=False,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            endpoint = Path(directory) / "control.sock"
+            identity = preview.json_bytes(preview.preview_identity(3000))
+            with patch.object(preview, "preview_state") as state, patch.object(
+                preview, "clean_revision", return_value=REVISION,
+            ), patch.object(preview, "control_request", return_value=identity) as control, patch.object(
+                preview, "WEB_ROOT", Path(directory),
+            ):
+                state.return_value.__enter__.return_value = Path(directory)
+                with self.assertRaises(FileNotFoundError):
+                    preview.manage(arguments)
+                control.assert_called_once_with(endpoint, b"status")
+
+
+class WorkbenchAssemblyTests(unittest.TestCase):
+    def test_build_checks_slot_and_requires_a_fragment(self):
+        slot = workbench_page.PATCH_SLOT
+        for shell, fragment in ((b"<main></main>", TEST_PANEL), (slot * 2, TEST_PANEL),
+                                (slot, b" \n"), (slot, TEST_PANEL + slot)):
+            with self.subTest(shell=shell, fragment=fragment), self.assertRaises(ValueError):
+                workbench_page.compose_workbench(shell, fragment)
+        with self.assertRaises(ValueError):
+            workbench_page.compose_workbench(slot, b"\xff")
+        self.assertEqual(workbench_page.compose_workbench(b"<main>" + slot + b"</main>", TEST_PANEL),
+                         b"<main>" + TEST_PANEL + b"</main>")
+
+    def test_missing_live_fragment_fails_the_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            web = Path(directory)
+            (web / "app-shell.html").write_bytes(workbench_page.PATCH_SLOT)
+            with self.assertRaises(FileNotFoundError):
+                workbench_page.load_workbench_page(web)
+
+    def test_real_marketing_first_paint_link(self):
+        web = preview.WEB_ROOT
+        if not all((web / name).is_file() for name in ("marketing.html", "marketing.css", "marketing.js")):
+            self.skipTest("DEV-16 marketing assets are supplied by the integration branch")
+        html = (web / "marketing.html").read_bytes()
+        self.assertIn(b'href="/workbench#review"', html)
+
+    def test_real_patch_panel_mounts_once(self):
+        web = preview.WEB_ROOT
+        if not all((web / name).is_file() for name in ("patch-panel.html", "patch-panel.css")):
+            self.skipTest("DEV-14 patch panel assets are supplied by the integration branch")
+        html = workbench_page.load_workbench_page(web)
+        self.assertNotIn(workbench_page.PATCH_SLOT, html)
+        self.assertEqual(html.count(b'id="patch-review"'), 1)
+        self.assertEqual(html.count(b'id="prediction-form"'), 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,40 @@
+.app-shell {
+  color-scheme: dark;
+  --canvas: #141418;
+  --surface: #202127;
+  --text: #F4F1EE;
+  --muted: #B6B4BE;
+  --line: #737580;
+  --action: #FF695E;
+  --focus: #A9B5FF;
+  --pass: #97D3B5;
+  --sans: system-ui, "Segoe UI", sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --recessed: #191A20;
+  --raised: #292A32;
+  --seam: #383A44;
+  --selected: #2C3043;
+  --action-hover: #FF847A;
+
+  --df-surface: var(--surface);
+  --df-raised: var(--raised);
+  --df-text: var(--text);
+  --df-muted: var(--muted);
+  --df-border: var(--seam);
+  --df-accent: var(--action);
+  --df-accent-ink: var(--canvas);
+  --df-focus: var(--focus);
+
+  --paper: var(--canvas);
+  --paper-light: var(--surface);
+  --ink: var(--text);
+  --copper: var(--focus);
+  --saffron: var(--action);
+  --quiet: var(--muted);
+  --rule: var(--line);
+  --terminal: var(--recessed);
+  --terminal-text: var(--text);
+  --terminal-muted: var(--muted);
+  --terminal-rule: var(--seam);
+}

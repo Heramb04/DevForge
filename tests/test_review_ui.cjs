@@ -7,6 +7,7 @@ const { test } = require("node:test");
 const vm = require("node:vm");
 
 const reviewSource = readFileSync(join(__dirname, "../web/review.js"), "utf8");
+const panel = readFileSync(join(__dirname, "../web/patch-panel.html"), "utf8");
 const workspaceSource = readFileSync(join(__dirname, "../web/workspace.js"), "utf8");
 const ui = vm.createContext({});
 vm.runInContext(reviewSource, ui);
@@ -69,12 +70,26 @@ test("saved records contain only structured fields and re-check criteria", () =>
 });
 
 test("both written fields opt out of browser spelling and form history", () => {
-  const html = readFileSync(join(__dirname, "../web/index.html"), "utf8");
   for (const id of ["review-recommendation", "transfer-explanation"]) {
-    const field = html.match(new RegExp(`<textarea\\b[^>]*\\bid="${id}"[^>]*>`));
+    const field = panel.match(new RegExp(`<textarea\\b[^>]*\\bid="${id}"[^>]*>`));
     assert.ok(field, id);
     assert.match(field[0], /\bspellcheck="false"/);
     assert.match(field[0], /\bautocomplete="off"/);
+  }
+});
+
+test("the fragment owns unique source, live feedback and storage hooks", () => {
+  assert.match(panel, /^<section id="patch-review" data-review-ui="2"/);
+  assert.doesNotMatch(panel, /<(?:html|main|script|link)\b|id="(?:overview|review|evidence)"/);
+  const ids = [...panel.matchAll(/\bid="([^"]+)"/g)].map(([, id]) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const id of ["source-listing", "citation-details", "patch-lines", "patch-provenance",
+    "prediction-form", "transfer-form", "delete-review", "delete-prior"]) {
+    assert.ok(ids.includes(id), id);
+  }
+  for (const id of ["review-load", "prediction-status", "patch-run-status", "transfer-status",
+    "review-storage-status"]) {
+    assert.match(panel, new RegExp(`id="${id}"[^>]*\\brole="status"`));
   }
 });
 
@@ -84,17 +99,19 @@ function setupWorkbench(raw = null) {
   if (raw !== null) saved.set(key, raw);
   const mutations = [];
   const elements = new Map();
-  const reviewRequest = { item, denied: false };
+  const reviewRequest = { item, denied: false, count: 0 };
+  const storage = { denied: false };
   function object() {
     return {
       textContent: "", hidden: false, disabled: false, value: "baseline", dataset: { reviewUi: "2" },
       handlers: new Map(),
+      attributes: new Map(),
       children: [],
       append(...items) { this.children.push(...items); },
       addEventListener(name, handler) { this.handlers.set(name, handler); },
       replaceChildren(...children) { this.children = children; },
-      setAttribute() {},
-      removeAttribute() {},
+      setAttribute(name, value) { this.attributes.set(name, value); },
+      removeAttribute(name) { this.attributes.delete(name); },
     };
   }
   function node(id) {
@@ -106,11 +123,15 @@ function setupWorkbench(raw = null) {
     document: { getElementById: node, createElement: object, createTextNode: (text) => text },
     AbortSignal,
     fetch: async () => {
+      reviewRequest.count += 1;
       if (reviewRequest.denied) throw new Error("Network unavailable");
       return { ok: true, json: async () => reviewRequest.item };
     },
     localStorage: {
-      getItem: (entry) => saved.get(entry) ?? null,
+      getItem: (entry) => {
+        if (storage.denied) throw new Error("Storage unavailable");
+        return saved.get(entry) ?? null;
+      },
       setItem: (entry, value) => { mutations.push(["set", entry]); saved.set(entry, value); },
       removeItem: (entry) => { mutations.push(["delete", entry]); saved.delete(entry); },
     },
@@ -119,7 +140,7 @@ function setupWorkbench(raw = null) {
   const definitions = workspaceSource.replace(/\nloadChallenge\(\);\s*$/, "\n");
   assert.notEqual(definitions, workspaceSource);
   vm.runInContext(definitions, context);
-  return { key, saved, mutations, node, context, reviewRequest, run: (source) => vm.runInContext(source, context) };
+  return { key, saved, mutations, node, context, reviewRequest, storage, run: (source) => vm.runInContext(source, context) };
 }
 
 test("a historical app revision is labeled without restoring answers and remains deletable", () => {
@@ -195,11 +216,41 @@ test("startup invalidates both panels only for two confirmed, different revision
   }
 });
 
+test("an unavailable challenge keeps the panel mounted and saved practice deletable", async () => {
+  const { key, node, run, mutations, reviewRequest } = setupWorkbench(JSON.stringify(record()));
+  node("patch-review").closest = (selector) => selector === "#review" ? node("review") : null;
+  await run("startPatchReview(null)");
+  assert.equal(node("review-steps").hidden, true);
+  assert.equal(node("patch-source-section").hidden, true);
+  assert.equal(node("delete-review").disabled, false);
+  assert.match(node("review-load").textContent, /unavailable/);
+  assert.deepEqual(node("main").children, []);
+  assert.equal(reviewRequest.count, 0);
+  node("delete-review").handlers.get("click")();
+  assert.deepEqual(mutations, [["delete", key]]);
+});
+
+test("a mounted review initializes once and reports denied storage", async () => {
+  const { node, run, storage, mutations, reviewRequest } = setupWorkbench();
+  storage.denied = true;
+  await run(`
+    reviewMatches = () => true;
+    wireWrittenReview = () => () => {};
+    Promise.all([startPatchReview(item), startPatchReview(item)]);
+  `);
+  assert.equal(reviewRequest.count, 1);
+  assert.equal(node("review-steps").hidden, false);
+  assert.equal(node("save-review").disabled, true);
+  assert.equal(node("delete-review").disabled, true);
+  assert.match(node("review-storage-status").textContent, /Browser storage is unavailable/);
+  assert.deepEqual(mutations, []);
+});
+
 test("only a completed candidate verdict opens transfer and permits a new save", async () => {
   const { node, context, run, mutations } = setupWorkbench();
-  const keptHtml = readFileSync(join(__dirname, "../web/index.html"), "utf8");
-  assert.match(keptHtml, /<section\b[^>]*id="review-transfer"[^>]*\bhidden\b/);
+  assert.match(panel, /<section\b[^>]*id="review-transfer"[^>]*\bhidden\b/);
   node("review-transfer").hidden = true;
+  node("review-hint").hidden = true;
   context.harness = {};
   run(`
     showPatchSource = (_, choose) => { harness.choose = choose; };
@@ -210,11 +261,24 @@ test("only a completed candidate verdict opens transfer and permits a new save",
     requestFixture = async () => harness.reply;
   `);
   context.harness.choose(12);
-  node("review-returned").value = "4";
+  node("review-returned").value = "8";
   node("review-required").value = "8";
-  node("review-recommendation").value = "Hold the patch";
+  node("review-recommendation").value = "Initial recommendation";
   const event = { preventDefault() {} };
   node("prediction-form").handlers.get("submit")(event);
+  assert.equal(node("review-stage-revise").attributes.get("aria-current"), "step");
+  assert.equal(node("review-comparison").children.length, 1);
+  node("review-hint-button").handlers.get("click")();
+  assert.equal(node("review-hint-button").attributes.get("aria-expanded"), "true");
+  node("review-returned").value = "4";
+  node("review-recommendation").value = "Revised recommendation";
+  node("prediction-form").handlers.get("input")();
+  node("prediction-form").handlers.get("submit")(event);
+  const comparison = node("review-comparison").children;
+  assert.equal(comparison.length, 2);
+  assert.deepEqual(comparison.map((box) => box.children[2].textContent),
+    ["Initial recommendation", "Revised recommendation"]);
+  assert.equal(node("review-stage-run").attributes.get("aria-current"), "step");
   for (const [index, value] of [4, 4, 4, 10].entries()) node(`transfer-${index + 1}`).value = String(value);
   node("transfer-explanation").value = "Two matching pairs can represent different transactions.";
   node("transfer-form").handlers.get("submit")(event);
@@ -244,6 +308,7 @@ test("only a completed candidate verdict opens transfer and permits a new save",
   };
   await click();
   assert.equal(node("review-transfer").hidden, false);
+  assert.equal(node("review-stage-transfer").attributes.get("aria-current"), "step");
   assert.equal(node("save-review").disabled, true);
   node("transfer-form").handlers.get("submit")(event);
   assert.equal(node("save-review").disabled, false);
