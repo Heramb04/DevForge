@@ -17,6 +17,15 @@
   --selected: #2C3043;
   --action-hover: #FF847A;
 
+  --df-surface: var(--surface);
+  --df-raised: var(--raised);
+  --df-text: var(--text);
+  --df-muted: var(--muted);
+  --df-border: var(--seam);
+  --df-accent: var(--action);
+  --df-accent-ink: var(--canvas);
+  --df-focus: var(--focus);
+
   --paper: var(--canvas);
   --paper-light: var(--surface);
   --ink: var(--text);

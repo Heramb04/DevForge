@@ -1,11 +1,11 @@
 #patch-review {
   --pr-surface: var(--df-surface, #20221e);
   --pr-raised: var(--df-raised, #282c25);
-  --pr-code: #171b17;
+  --pr-code: var(--recessed, #171b17);
   --pr-text: var(--df-text, #f4f2e7);
   --pr-muted: var(--df-muted, #c3c8ba);
   --pr-border: var(--df-border, #51574c);
-  --pr-control-border: #818d79;
+  --pr-control-border: var(--line, #818d79);
   --pr-accent: var(--df-accent, #d6ed97);
   --pr-accent-ink: var(--df-accent-ink, #1e2816);
   --pr-focus: var(--df-focus, #e9f7b9);
@@ -86,6 +86,7 @@
 #patch-review .source-range {
   display: block;
   width: 100%;
+  min-height: 2.75rem;
   padding: 0;
   border: 0;
   border-inline-start: 3px solid transparent;
@@ -217,7 +218,7 @@
   text-align: start;
   font-size: .86rem;
 }
-#patch-review .case-table :is(th, td) { padding: .55rem .3rem; border-bottom: 1px solid var(--pr-border); vertical-align: top; }
+#patch-review .case-table :is(th, td) { padding: .55rem .3rem; border-bottom: 1px solid var(--pr-border); text-align: start; vertical-align: top; }
 #patch-review .case-table thead { color: var(--pr-muted); font: 680 .76rem / 1.4 var(--pr-mono); }
 #patch-review .case-table thead th:first-child { width: 30%; }
 #patch-review .case-table thead th:nth-child(2) { width: 20%; }
@@ -225,8 +226,8 @@
 #patch-review .case-table code { display: block; }
 #patch-review .case-status { font-weight: 750; }
 #patch-review .case-status span { padding-inline-end: .2rem; }
-#patch-review .state-pass { color: var(--pr-accent); }
-#patch-review .state-fail { color: #ffb6a1; }
+#patch-review .state-pass { color: var(--pass, var(--pr-accent)); }
+#patch-review .state-fail { color: var(--action, #ffb6a1); }
 #patch-review .patch-reflection summary { color: var(--pr-accent); font-weight: 700; }
 #patch-review .patch-reflection p { margin-top: .45rem; }
 #patch-review .patch-reflection ul { margin-block: .45rem 0; padding-inline-start: 1.25rem; }
@@ -248,4 +249,6 @@
 @media (max-width: 34rem) {
   #patch-review .patch-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #patch-review .review-grid { grid-template-columns: minmax(0, 1fr); }
+  #patch-review .case-table thead { font-size: .66rem; letter-spacing: 0; }
+  #patch-review .case-table :is(th, td) { padding-inline: .16rem; }
 }
