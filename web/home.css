@@ -191,8 +191,8 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.55rem); line-height: 1.1; letter-spacing: -
   h1 { font-size: clamp(2.85rem, 9.1vw, 5.3rem); }
   .chapter-links { margin-block-start: .6rem; }
   .evidence { position: relative; top: auto; }
-  .assembly { block-size: clamp(20rem, 67vw, 27rem); }
-  .assembly-object { inline-size: min(94%, 28rem); --pitch: 9deg; --yaw: -13deg; --rise: clamp(5.2rem, 17vw, 6.4rem); }
+  .assembly { block-size: clamp(23.5rem, 73vw, 30rem); }
+  .assembly-object { inline-size: min(94%, 28rem); --pitch: 9deg; --yaw: -13deg; --rise: clamp(6.7rem, 19vw, 7.4rem); }
   .plane { padding: .75rem .65rem; }
   .plane > code, .chapter-evidence > code { font-size: .82rem; }
   .figure-readout { min-block-size: 3.4rem; }
