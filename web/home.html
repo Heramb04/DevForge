@@ -3,30 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F7F2DD">
+  <meta name="theme-color" content="#141418">
   <title>DevForge</title>
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/home.css">
   <script src="/home.js" defer></script>
 </head>
 <body>
-  <header class="masthead"><a href="/" class="brand"><span aria-hidden="true">[·]</span> DevForge</a></header>
-  <main class="front">
-    <section aria-labelledby="headline">
-      <h1 id="headline">AI wrote the patch. Can you tell if it’s ready to <em>ship?</em></h1>
+  <a class="skip-link" href="#main">Skip to the patch</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a href="/" class="brand"><span aria-hidden="true">[·]</span> DevForge</a>
+      <span class="masthead-label">Python patch review</span>
+    </div>
+  </header>
+
+  <main id="main" class="frame showcase" tabindex="-1">
+    <section class="intro" aria-labelledby="headline">
+      <h1 id="headline">AI wrote the patch. Can you tell if it’s <em>ready to ship?</em></h1>
       <p class="lead">Review a maintainer-authored Python patch, cite the line behind your prediction, and check it against real fixture results.</p>
       <a class="cta" href="/workbench">Review the patch <span aria-hidden="true">→</span></a>
+      <nav class="chapter-links" aria-label="Patch evidence">
+        <a href="#inspect">Inspect the change</a>
+        <a href="#cite">Read the cited line</a>
+        <a href="#compare">Compare the published example</a>
+      </nav>
     </section>
-    <figure class="evidence" tabindex="0" aria-labelledby="figure-title">
-      <figcaption id="figure-title">Published example</figcaption>
-      <p id="home-status" role="status">Loading pinned evidence…</p>
-      <div id="home-planes" class="planes" hidden>
-        <div class="plane"><span>Input</span><code id="home-input"></code></div>
-        <div class="plane"><span>Original · line 4</span><code id="home-source"></code></div>
-        <div class="plane expected"><span>Expected</span><code id="home-expected"></code></div>
+
+    <figure class="evidence stage-rest" id="patch-evidence" tabindex="0" aria-labelledby="figure-title">
+      <figcaption class="figure-header">
+        <span id="figure-title">Patch evidence</span>
+        <span id="figure-layer">Overview</span>
+      </figcaption>
+      <div id="home-planes" class="assembly">
+        <div class="assembly-object">
+          <div class="plane plane-original">
+            <p class="plane-label">Original <span>Line 4</span></p>
+            <code id="home-source">—</code>
+            <span class="registration" aria-hidden="true"></span>
+          </div>
+          <div class="plane plane-candidate">
+            <p class="plane-label">Candidate <span>Line 14</span></p>
+            <code id="home-patch">—</code>
+            <span class="registration" aria-hidden="true"></span>
+          </div>
+          <div class="plane plane-published">
+            <p class="plane-label">Published example</p>
+            <dl class="plane-totals">
+              <div><dt>Original observed</dt><dd><code id="home-observed">—</code></dd></div>
+              <div><dt>Expected</dt><dd><code id="home-expected">—</code></dd></div>
+            </dl>
+            <span class="registration" aria-hidden="true"></span>
+          </div>
+        </div>
       </div>
-      <noscript><p>Evidence is available in the workbench with JavaScript enabled.</p></noscript>
+      <div class="figure-readout">
+        <p id="home-status" role="status">Pinned evidence requires JavaScript. You can still open the workbench.</p>
+        <p id="figure-caption" hidden>Original assignment, candidate accumulation and the published totals.</p>
+      </div>
     </figure>
+
+    <div class="chapters">
+      <section id="inspect" class="chapter" data-stage="change" aria-labelledby="inspect-title" tabindex="-1">
+        <h2 id="inspect-title">Inspect the change</h2>
+        <p>At line 14, the candidate adds the incoming amount to the total already recorded for that category.</p>
+        <div class="chapter-evidence candidate-evidence">
+          <span>Candidate · line 14</span>
+          <code id="inspect-code">—</code>
+        </div>
+      </section>
+      <section id="cite" class="chapter" data-stage="source" aria-labelledby="cite-title" tabindex="-1">
+        <h2 id="cite-title">Read the cited line</h2>
+        <p>Line 4 of the original function assigns the incoming amount directly. A later entry for the same category replaces the earlier amount.</p>
+        <div class="chapter-evidence">
+          <span>Original · line 4</span>
+          <code id="cite-code">—</code>
+        </div>
+      </section>
+      <section id="compare" class="chapter" data-stage="example" aria-labelledby="compare-title" tabindex="-1">
+        <h2 id="compare-title">Compare the published example</h2>
+        <p>Compare what the original recorded for <code>tools</code> with the required total.</p>
+        <div class="chapter-evidence">
+          <span>Input in arrival order</span>
+          <code id="home-input">—</code>
+          <dl class="chapter-totals">
+            <div><dt>Original observed</dt><dd><code id="compare-observed">—</code></dd></div>
+            <div><dt>Expected</dt><dd><code id="compare-expected">—</code></dd></div>
+          </dl>
+        </div>
+        <a class="chapter-action" href="/workbench">Review the patch <span aria-hidden="true">→</span></a>
+      </section>
+    </div>
   </main>
 </body>
 </html>
