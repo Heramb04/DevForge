@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141418">
+  <title>DevForge · Review an AI-written patch</title>
+  <link rel="stylesheet" href="/product-tokens.css">
+  <link rel="stylesheet" href="/marketing.css">
+  <script src="/marketing.js" defer></script>
+</head>
+<body class="marketing">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="brand" href="/"><span aria-hidden="true">[·]</span>DevForge</a>
+      <nav aria-label="Homepage">
+        <a href="#workflow">How it works</a>
+        <a href="#proof">Published proof</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="container experience" tabindex="-1">
+    <section class="promise" aria-labelledby="headline">
+      <h1 id="headline">Know what an AI-written patch does <em>before you ship it.</em></h1>
+      <p class="lead">Trace a change to its source, predict what it will do, and check your reasoning against a real fixture.</p>
+      <a class="primary" href="/workbench#review">Open Patch Review <span aria-hidden="true">→</span></a>
+    </section>
+
+    <figure class="patch-rig" id="patch-rig" data-visual="source" aria-labelledby="rig-title">
+      <figcaption class="rig-header">
+        <span id="rig-title">Category totals</span>
+        <span class="rig-language">Python</span>
+      </figcaption>
+      <div class="rig-viewport" id="rig-viewport">
+        <div class="rig-stack" id="rig-stack">
+          <div class="plate plate-source">
+            <p>Original <span>Line 4</span></p>
+            <code id="rig-source">—</code>
+          </div>
+          <div class="plate plate-patch">
+            <p>Candidate <span>Line 14</span></p>
+            <code id="rig-patch">—</code>
+          </div>
+          <div class="plate plate-evidence">
+            <p>Published example</p>
+            <dl class="totals">
+              <div><dt>Original observed</dt><dd id="rig-observed">—</dd></div>
+              <div><dt>Expected</dt><dd id="rig-expected">—</dd></div>
+            </dl>
+          </div>
+        </div>
+        <canvas class="rig-particles" id="rig-particles" aria-hidden="true" hidden></canvas>
+      </div>
+      <div class="rig-controls">
+        <div class="rig-selection">
+          <button id="flip-face" type="button" aria-pressed="false" hidden>Flip source / patch <span aria-hidden="true">⇄</span></button>
+          <span id="rig-face" role="status" hidden>Selected face · Original</span>
+        </div>
+        <p id="rig-status" class="rig-status" role="status">Pinned evidence requires JavaScript.</p>
+      </div>
+    </figure>
+
+    <section class="workflow" id="workflow" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">How Patch Review works</h2>
+      <ol>
+        <li><strong>Trace the change.</strong> Compare the original and candidate lines.</li>
+        <li><strong>Make a prediction.</strong> Cite the line that supports your answer.</li>
+        <li><strong>Check the fixture.</strong> See which cases pass and use the result to refine your review.</li>
+      </ol>
+    </section>
+
+    <section class="proof" id="proof" aria-labelledby="proof-title">
+      <h2 id="proof-title">Follow the category total</h2>
+
+      <article class="proof-step proof-source" data-stage="source">
+        <h3>Read the original assignment</h3>
+        <p>When a category appears again, the assignment replaces the previous amount.</p>
+        <div class="proof-card">
+          <span class="proof-file">fixtures/category_totals.py · line 4</span>
+          <code id="proof-source">—</code>
+        </div>
+      </article>
+
+      <article class="proof-step proof-patch" data-stage="patch">
+        <h3>Inspect the candidate addition</h3>
+        <p>The candidate’s accumulation line adds the amount to the running total for that category.</p>
+        <div class="proof-card">
+          <span class="proof-file">verification/incomplete.py · line 14</span>
+          <code id="proof-patch">—</code>
+        </div>
+      </article>
+
+      <article class="proof-step proof-evidence" data-stage="evidence">
+        <h3>Compare the published example</h3>
+        <p>Two entries contribute to the required <code>tools</code> total. The original returns only the final amount.</p>
+        <div class="proof-card">
+          <span class="proof-file">Input in arrival order</span>
+          <code id="proof-input">—</code>
+          <dl class="totals">
+            <div><dt>Original observed</dt><dd id="proof-observed">—</dd></div>
+            <div><dt>Expected</dt><dd id="proof-expected">—</dd></div>
+          </dl>
+        </div>
+        <a class="proof-action" href="/workbench#review">Open Patch Review <span aria-hidden="true">→</span></a>
+      </article>
+    </section>
+  </main>
+
+</body>
+</html>
