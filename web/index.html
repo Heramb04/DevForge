@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F7F2DD">
+  <meta name="theme-color" content="#141418">
   <title>DevForge Workbench</title>
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/workspace.css">
@@ -51,10 +51,16 @@
           </div>
         </section>
 
-        <section id="patch-source-section" aria-labelledby="patch-source-heading" hidden>
-          <div class="section-head"><h2 id="patch-source-heading">Candidate patch</h2><span class="section-note">Select a line to cite</span></div>
+        <section id="patch-source-section" class="candidate-source" aria-labelledby="patch-source-heading" hidden>
+          <div class="section-head">
+            <h2 id="patch-source-heading">Candidate patch</h2>
+            <span class="section-note">Select a line to cite</span>
+          </div>
           <div class="editor">
-            <div class="editor-toolbar"><code id="patch-source-path"></code></div>
+            <div class="editor-toolbar">
+              <span class="file-icon" aria-hidden="true">◩</span>
+              <code id="patch-source-path"></code>
+            </div>
             <div id="patch-lines" role="group" aria-label="Candidate source lines"></div>
           </div>
           <details class="patch-provenance">
@@ -64,7 +70,7 @@
         </section>
       </div>
 
-      <section id="patch-review" data-review-ui="2" aria-labelledby="review-heading">
+      <section id="patch-review" class="review-section" data-review-ui="2" aria-labelledby="review-heading">
         <h2 id="review-heading">Written patch review</h2>
         <p id="review-load" role="status">Loading pinned review…</p>
         <div id="review-steps" hidden>
