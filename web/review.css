@@ -1,48 +1,102 @@
-#patch-lines { padding-block: .45rem; }
-.patch-provenance { margin-block-start: .5rem; font-size: .83rem; overflow-wrap: anywhere; }
-.patch-provenance dl { padding: .5rem; }
-.patch-provenance dt { font-weight: 700; }
-.patch-provenance dd { margin-bottom: .4rem; }
-#patch-review {
-  border-block: 2px solid var(--ink); margin-block: 1.75rem;
-  padding-block: 1.15rem; overflow-wrap: anywhere;
+.patch-provenance { overflow-wrap: anywhere; }
+.patch-provenance dl {
+  display: grid;
+  gap: .35rem;
+  padding: .72rem .92rem;
+  border: 1px solid var(--seam);
+  border-radius: 7px;
+  background: var(--surface);
 }
-#patch-review h2 { font: 500 clamp(1.65rem, 3vw, 2.5rem) / 1.05 var(--serif); }
-#patch-review h3 { margin-block: 0 .5rem; font: 700 1.21rem / 1.2 var(--serif); }
-#review-load, #review-steps { margin-top: .8rem; }
-.review-records { display: flex; flex-wrap: wrap; gap: .38rem; padding: 0; margin: .5rem 0 1rem; list-style: decimal inside; }
-.review-records li { padding: .28rem .5rem; border: 1px solid var(--rule); background: var(--paper-light); font: .85rem / 1.5 var(--mono); }
-.review-records li::marker { color: var(--copper); font-weight: 800; }
-.review-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem 1rem; }
-#patch-review label { display: block; font-weight: 650; margin-block: .4rem .75rem; }
-#patch-review :is(input, textarea, select) {
-  border: 1px solid #766447; background: var(--paper-light); color: var(--ink);
-  border-radius: 3px; padding: .45rem .6rem; min-height: 2.75rem;
+.patch-provenance dt { font-weight: 720; }
+.patch-provenance dd { color: var(--text); font-family: var(--mono); }
+
+.review-section {
+  margin-block: clamp(1.6rem, 3.2vw, 2.65rem);
+  padding: clamp(.8rem, 3vw, 1.85rem);
+  border: 1px solid var(--seam);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
 }
-#patch-review :is(input, textarea) { display: block; margin-top: .3rem; width: 100%; }
-#patch-review input { max-width: 13rem; font-family: var(--mono); }
-#patch-review textarea { max-width: 48rem; resize: vertical; }
-#patch-review fieldset { margin: 0; min-inline-size: 0; border: 1px solid var(--rule); padding: .5rem .7rem; }
-.review-citation { display: inline-block; margin: .4rem .55rem; font-size: .9rem; }
-.review-status:not(:empty) { margin-top: .5rem; }
-#review-comparison { margin-block: .7rem; }
-#review-comparison section { padding: .7rem; border-inline-start: 3px solid var(--copper); background: var(--paper-light); min-width: 0; }
+.review-section h2 { font-size: clamp(1.45rem, 3.15vw, 2.18rem); }
+.review-section h3 {
+  margin-block: 0 .52rem;
+  font-size: 1.16rem;
+  font-weight: 770;
+  line-height: 1.24;
+  letter-spacing: -.015em;
+}
+#review-load, #review-steps { margin-block-start: 1rem; }
+#review-load, #review-steps > p:first-child { color: var(--muted); }
+
+.review-records {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: 0;
+  margin: .52rem 0 1rem;
+  list-style: decimal inside;
+}
+.review-records li {
+  padding: .35rem .61rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--recessed);
+  font: .85rem / 1.5 var(--mono);
+}
+.review-records li::marker { color: var(--focus); font-weight: 780; }
+.review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem 1rem; }
+.review-section label { display: block; font-weight: 650; margin-block: .45rem .85rem; }
+.review-section :is(input, textarea) { display: block; margin-block-start: .32rem; width: 100%; }
+.review-section input { max-width: 15rem; font-family: var(--mono); }
+.review-section textarea { min-height: 6.5rem; resize: vertical; }
+.review-section fieldset {
+  margin: 0;
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: .55rem .75rem .25rem;
+}
+.review-section legend { padding-inline: .3rem; font-weight: 700; }
+.review-citation { display: inline-block; margin: .4rem .55rem; color: var(--focus); font-size: .88rem; }
+.review-status:not(:empty) { margin-block-start: .65rem; }
+#prediction-status, #transfer-status { color: var(--focus); }
+#transfer-gate, #saved-review { color: var(--muted); }
+#patch-run-status { font-weight: 700; }
+#review-comparison { margin-block: .85rem; }
+#review-comparison section {
+  min-width: 0;
+  padding: .82rem .9rem;
+  border: 1px solid var(--seam);
+  border-inline-start: 3px solid var(--line);
+  border-radius: 6px;
+  background: var(--recessed);
+}
+#review-comparison section:last-child { border-inline-start-color: var(--focus); }
 #review-comparison section p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.review-hint { border-inline-start: 3px solid var(--ink); padding: .5rem .7rem; margin-block: .6rem; }
-.review-hint a { color: var(--copper); font-weight: 700; }
-.review-step { border-top: 1px solid var(--rule); margin-top: 1rem; padding-top: 1rem; }
-.review-step p + form { margin-top: .5rem; }
-.review-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .75rem; }
-.quiet-button {
-  min-height: 2.75rem; padding: .45rem .65rem; background: var(--paper-light);
-  color: var(--ink); border: 1px solid #766447; border-radius: 3px; font-weight: 650;
+#review-comparison section p:first-of-type { margin-block-end: .4rem; color: var(--muted); font: .82rem / 1.5 var(--mono); }
+.review-hint {
+  margin-block: .8rem;
+  padding: .65rem .85rem;
+  border-inline-start: 3px solid var(--focus);
+  border-radius: 5px;
+  background: var(--recessed);
 }
-.quiet-button:enabled:hover { background: var(--saffron); }
-.quiet-button:disabled { background: var(--paper); color: var(--quiet); cursor: default; }
-#prior-practice { margin-top: .7rem; }
-@media (max-width: 42rem) {
-  .review-grid { grid-template-columns: minmax(0,1fr); }
+.review-hint a {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  margin-block-start: .18rem;
+  font-weight: 700;
 }
-@media (min-width: 47.01rem) {
-  .inspection { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+.review-step { margin-block-start: 1.16rem; padding-block-start: 1.1rem; border-top: 1px solid var(--seam); }
+.review-step p + form { margin-block-start: .55rem; }
+.review-step ul { margin-block: .65rem; padding-inline-start: 1.25rem; }
+.review-step p { max-width: 78ch; }
+.review-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .8rem; }
+#prior-practice { margin-block-start: .75rem; }
+
+@media (max-width: 45rem) {
+  .review-grid { grid-template-columns: minmax(0, 1fr); }
+  .review-section input { max-width: none; }
 }
