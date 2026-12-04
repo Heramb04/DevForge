@@ -65,22 +65,24 @@ function codeLine(line, lineNumber) {
   return row;
 }
 
-function showSource(citations) {
-  const listing = element("source-listing");
+function showSource(citations, prefix = "") {
+  const sourceElement = (id) => element(prefix + id);
+  const listing = sourceElement("source-listing");
+  if (!listing) return;
 
   function selectCitation(citation, selected) {
     for (const button of listing.children) {
       button.setAttribute("aria-pressed", String(button === selected));
     }
-    element("source-path").textContent = citation.path;
-    element("citation-range").textContent = rangeLabel(citation);
-    element("citation-sha").textContent = citation.sha256;
+    sourceElement("source-path").textContent = citation.path;
+    sourceElement("citation-range").textContent = rangeLabel(citation);
+    sourceElement("citation-sha").textContent = citation.sha256;
   }
 
   for (const citation of citations) {
     const button = make("button", undefined, "source-range");
     button.type = "button";
-    button.setAttribute("aria-controls", "citation-details");
+    button.setAttribute("aria-controls", prefix + "citation-details");
     const lines = citation.excerpt.replace(/\n$/, "").split("\n");
     button.setAttribute("aria-label", `${rangeLabel(citation)}. ${lines.map((line) => line.trim()).join(". ")}`);
     lines.forEach((line, index) => button.append(codeLine(line, citation.start_line + index)));
@@ -251,6 +253,9 @@ function invalidateWorkbench() {
   element("fixture").disabled = true;
   element("run-fixture").disabled = true;
   setRunStatus(staleRevisionNotice, "error");
+  const status = element("challenge-status");
+  status.textContent = staleRevisionNotice;
+  status.hidden = false;
   onWorkbenchStale?.(staleRevisionNotice);
 }
 
@@ -298,6 +303,7 @@ function renderChallenge(data) {
   element("app-revision").textContent = data.app_revision;
   showQuestion(data);
   showSource(data.citations);
+  showSource(data.citations, "evidence-");
   showExample(data);
 
   const select = element("fixture");
@@ -315,7 +321,10 @@ function renderChallenge(data) {
   });
   element("fixture-form").addEventListener("submit", runFixture);
   setRunStatus(`Ready to run ${fixtureNames[select.value]}.`);
-  element("workspace").hidden = false;
+  for (const id of ["workspace", "overview-challenge", "evidence-content"]) {
+    const section = element(id);
+    if (section) section.hidden = false;
+  }
 }
 
 async function loadChallenge() {
@@ -325,14 +334,14 @@ async function loadChallenge() {
     if (!response.ok) throw new Error("Challenge request failed");
     const data = await response.json();
     if (data.schema_version !== 1) throw new Error("Unexpected challenge schema");
+    renderChallenge(data);
     challenge = data;
-    renderChallenge(challenge);
     status.hidden = true;
-    if (typeof startPatchReview === "function") void startPatchReview(data);
   } catch {
     status.textContent = "The pinned challenge is unavailable. Reload to try again.";
-    if (typeof startPatchReview === "function") void startPatchReview(null);
   }
+  if (typeof startPatchReview === "function") await startPatchReview(challenge ?? null);
+  if (typeof appNavigation !== "undefined") appNavigation.reviewReady();
 }
 
 loadChallenge();
