@@ -53,12 +53,21 @@ macOS. From the repository root:
 ./scripts/preview start
 ```
 
-Open `http://127.0.0.1:3000/` on the serving machine and select **Review the
-patch** to open `/workbench`. The homepage uses the verified original
-challenge. The written review adds a pinned candidate excerpt and public
-practice examples from `GET /api/v1/patch-review`. **Run this patch** runs
-the trusted incomplete fixture. The workbench also retains the original
-fixture selector and the published-case comparison.
+Open `http://127.0.0.1:3000/` on the serving machine and select **Open Patch
+Review**. A bare `/workbench` also opens the review. The workbench has three
+destinations.
+
+- **Overview** (`/workbench#overview`) shows the exercise, repository and
+  pinned source revision.
+- **Patch Review** (`/workbench#review`) uses the pinned candidate excerpt
+  and practice examples from `GET /api/v1/patch-review`. **Run this patch**
+  runs the trusted incomplete fixture.
+- **Evidence** (`/workbench#evidence`) shows the original citations, their
+  digests, the published example and the named fixture comparison.
+
+Use the workbench links or browser Back and Forward to switch destinations.
+The current draft and any pending run stay in the tab. A full reload starts
+a fresh draft.
 
 Review totals, citations, and prose are checked or compared in browser
 memory. **Save practice in this browser** saves only the checked totals,
@@ -66,7 +75,30 @@ citation, criteria, and item, rubric, source, and app revisions to this
 browser profile. Use the separate delete controls for the saved review
 or prior practice. Shared Cloud Chrome uses its remote browser profile.
 
-Run the offline frontend unit checks with `node --test tests/test_review_ui.cjs`.
+Run the offline frontend unit checks from the repository root.
+
+```sh
+node --test tests/test_app_nav.cjs tests/test_review_ui.cjs
+```
+
+### Assemble the workbench document
+
+The preview reads a fixed set of web assets at startup. It serves
+`web/marketing.html` at `/` and composes `web/patch-panel.html` into the
+single `PATCH_REVIEW` slot in `web/app-shell.html` at `/workbench`. The
+templates and fragment are kept out of the public route allowlist. Missing
+feature assets or an invalid workbench slot prevent startup.
+
+Use the same assembler in a checkout with the feature assets to write the
+workbench document for static packaging.
+
+```sh
+python3 -B workbench_page.py > /tmp/devforge-workbench.html
+```
+
+The document still references the normal same-origin scripts, styles and API
+routes. A static replay also needs those assets and a separate source of
+recorded evidence.
 
 To refresh the running app after checking out a new revision:
 

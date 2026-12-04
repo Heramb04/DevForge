@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 import devforge
 import patch_review
+import workbench_page
 
 try:
     from fixture_verifier import verify_fixture
@@ -36,10 +37,18 @@ FIXTURE_IDS = ("baseline", "incomplete", "reference")
 CHALLENGE_ROUTE = "/api/v1/challenge"
 VERIFY_ROUTE = "/api/v1/verify"
 REVIEW_ROUTE = "/api/v1/patch-review"
+WORKBENCH_ROUTE = "/workbench"
 REVISION_HEADER = "X-DevForge-App-Revision"
+WEB_ROOT = workbench_page.WEB_ROOT
 ASSETS = {
-    "/": ("home.html", "text/html; charset=utf-8"),
-    "/workbench": ("index.html", "text/html; charset=utf-8"),
+    "/": ("marketing.html", "text/html; charset=utf-8"),
+    WORKBENCH_ROUTE: ("app-shell.html", "text/html; charset=utf-8"),
+    "/app-shell.css": ("app-shell.css", "text/css; charset=utf-8"),
+    "/app-nav.js": ("app-nav.js", "text/javascript; charset=utf-8"),
+    "/product-tokens.css": ("product-tokens.css", "text/css; charset=utf-8"),
+    "/marketing.css": ("marketing.css", "text/css; charset=utf-8"),
+    "/marketing.js": ("marketing.js", "text/javascript; charset=utf-8"),
+    "/patch-panel.css": ("patch-panel.css", "text/css; charset=utf-8"),
     "/theme.css": ("theme.css", "text/css; charset=utf-8"),
     "/home.css": ("home.css", "text/css; charset=utf-8"),
     "/home.js": ("home.js", "text/javascript; charset=utf-8"),
@@ -64,6 +73,17 @@ CSP = (
 
 def json_bytes(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def read_assets():
+    assets = {}
+    for route, (name, content_type) in ASSETS.items():
+        if route == WORKBENCH_ROUTE:
+            body = workbench_page.load_workbench_page(WEB_ROOT)
+        else:
+            body = (WEB_ROOT / name).read_bytes()
+        assets[route] = (content_type, body)
+    return assets
 
 
 def challenge_bytes(revision):
@@ -150,10 +170,7 @@ class PreviewServer(ThreadingHTTPServer):
         self.challenge = challenge_bytes(revision)
         review = patch_review.load_review(json.loads(self.challenge) if self.challenge is not None else None)
         self.review = json_bytes(review) if review is not None else None
-        self.assets = {
-            route: (content_type, (devforge.ROOT / "web" / name).read_bytes())
-            for route, (name, content_type) in ASSETS.items()
-        }
+        self.assets = read_assets()
         self.verifier_slot = threading.Lock()
         self.connections = threading.BoundedSemaphore(MAX_CONNECTIONS)
         super().__init__(address, PreviewHandler)
@@ -490,6 +507,7 @@ def manage(args):
             if not isinstance(info, dict) or any(info.get(key) != value for key, value in identity.items()):
                 raise ValueError("the control endpoint does not identify this checkout preview")
             if args.action == "restart":
+                read_assets()  # Check the new documents before stopping this checkout's listener.
                 if control_request(endpoint, b"stop", STOP_SECONDS) != b"stopped\n":
                     raise ValueError("could not confirm the checkout preview stopped")
             else:

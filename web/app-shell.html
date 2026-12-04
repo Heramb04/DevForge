@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141418">
+  <title>DevForge Workbench</title>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/product-tokens.css">
+  <link rel="stylesheet" href="/app-shell.css">
+  <link rel="stylesheet" href="/patch-panel.css">
+  <script src="/app-nav.js" defer></script>
+  <script src="/review.js" defer></script>
+  <script src="/workspace.js" defer></script>
+</head>
+<body class="app-shell">
+  <a id="app-skip" class="skip-link" href="#app-review-heading">Skip to the current section</a>
+  <header class="app-header">
+    <div class="app-frame app-bar">
+      <a class="app-brand" href="/"><span aria-hidden="true">[·]</span> DevForge</a>
+      <nav class="app-nav" aria-label="Workbench">
+        <a data-app-link href="#overview">Overview</a>
+        <a data-app-link href="#review" aria-current="page">Patch Review</a>
+        <a data-app-link href="#evidence">Evidence</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="app-frame app-main" tabindex="-1">
+    <p id="challenge-status" class="challenge-status" role="status">Loading the pinned challenge…</p>
+    <noscript><p>Enable JavaScript to open the workbench destinations and inspect the verified evidence.</p></noscript>
+
+    <section id="overview" class="app-destination" aria-labelledby="app-overview-heading" tabindex="-1" hidden>
+      <header class="app-heading">
+        <h1 id="app-overview-heading" tabindex="-1">Overview</h1>
+        <p>Review a Python change that totals amounts by category. Predict its behavior, cite the deciding line, and explain your release recommendation.</p>
+      </header>
+      <section class="app-card" aria-labelledby="exercise-heading">
+        <h2 id="exercise-heading">Category totals</h2>
+        <p>Check the candidate against trusted fixtures, then test your reasoning on a different input.</p>
+        <dl id="overview-challenge" class="app-provenance" hidden>
+          <div><dt>Challenge</dt><dd><code id="challenge-id"></code> <span id="challenge-version"></span></dd></div>
+          <div><dt>Repository</dt><dd id="repository"></dd></div>
+          <div><dt>Original source revision</dt><dd><code id="source-commit"></code></dd></div>
+          <div><dt>App revision</dt><dd><code id="app-revision"></code></dd></div>
+        </dl>
+        <div class="app-actions">
+          <a class="app-primary" href="#review">Start patch review</a>
+          <a class="app-secondary" href="#evidence">Inspect provenance</a>
+        </div>
+      </section>
+    </section>
+
+    <section id="review" class="app-destination" aria-labelledby="app-review-heading" tabindex="-1">
+      <header class="app-heading">
+        <h1 id="app-review-heading" tabindex="-1">Patch Review</h1>
+      </header>
+      <!-- PATCH_REVIEW -->
+    </section>
+
+    <section id="evidence" class="app-destination" aria-labelledby="app-evidence-heading" tabindex="-1" hidden>
+      <header class="app-heading">
+        <h1 id="app-evidence-heading" tabindex="-1">Evidence</h1>
+        <p>Read the pinned original source and compare the trusted fixtures.</p>
+      </header>
+      <div id="evidence-content" hidden>
+        <div class="app-evidence-grid">
+          <section class="source" aria-labelledby="evidence-source-heading">
+            <div class="section-head">
+              <h2 id="evidence-source-heading">Original source</h2>
+              <span class="section-note">Select a line range</span>
+            </div>
+            <div class="editor">
+              <div class="editor-toolbar"><code id="evidence-source-path"></code></div>
+              <div id="evidence-source-listing" role="group" aria-label="Cited source line ranges"></div>
+              <dl class="citation" id="evidence-citation-details">
+                <div class="citation-range"><dt>Citation</dt><dd id="evidence-citation-range"></dd></div>
+                <div class="citation-digest"><dt>SHA-256</dt><dd><code id="evidence-citation-sha"></code></dd></div>
+              </dl>
+            </div>
+          </section>
+
+          <section class="example" aria-labelledby="example-heading">
+            <div class="section-head"><h2 id="example-heading">Published example</h2></div>
+            <div id="example-entries" class="example-entries"></div>
+            <p id="example-explanation" class="example-explanation"></p>
+            <p id="challenge-question"></p>
+          </section>
+        </div>
+
+        <section class="verification" aria-labelledby="verification-heading">
+          <div class="verification-head">
+            <h2 id="verification-heading">Trusted fixture demonstration</h2>
+            <form id="fixture-form" class="fixture-form">
+              <label for="fixture">Fixture</label>
+              <select id="fixture" name="fixture" disabled></select>
+              <button id="run-fixture" class="run-button" type="submit" disabled>
+                <span class="run-icon" aria-hidden="true">▶︎</span> Run fixture
+              </button>
+            </form>
+          </div>
+
+          <p id="run-status" class="run-status" role="status" aria-atomic="true"></p>
+          <table id="case-table" class="case-table" hidden>
+            <caption class="visually-hidden">Trusted fixture case results</caption>
+            <thead>
+              <tr><th scope="col">Case</th><th scope="col">Outcome</th><th scope="col">Actual</th><th scope="col">Expected</th></tr>
+            </thead>
+            <tbody id="case-results"></tbody>
+          </table>
+          <details id="run-evidence" class="run-evidence" hidden>
+            <summary>Verification digests</summary>
+            <dl>
+              <div><dt>Fixture SHA-256</dt><dd><code id="fixture-sha"></code></dd></div>
+              <div><dt>Spec SHA-256</dt><dd><code id="spec-sha"></code></dd></div>
+            </dl>
+          </details>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
